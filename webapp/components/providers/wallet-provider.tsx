@@ -15,6 +15,7 @@ import {
   getConnectedAddress,
   onWalletAddressChange,
 } from '@/services/wallet/wallet-service';
+import { walletErrorMessage } from '@/services/wallet/wallet-errors';
 
 export interface WalletState {
   /** The connected wallet's public key, or null if none is connected. */
@@ -30,6 +31,8 @@ export interface WalletState {
    */
   connect: () => Promise<string | null>;
   disconnect: () => Promise<void>;
+  /** Forgets the last connect error. */
+  clearError: () => void;
 }
 
 const WalletContext = createContext<WalletState | null>(null);
@@ -74,11 +77,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setAddress(account.address);
       return account.address;
     } catch (err) {
-      // The kit rejects with a plain `{ code, message }` object, not an Error instance.
-      const message =
-        (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
-          ? err.message
-          : null) ?? 'Could not connect to the wallet.';
+      // The kit rejects with plain `{ code, message }` objects as well as Errors.
+      const message = walletErrorMessage(err, 'Could not connect to the wallet.');
       // Rejected with this message when the user closes the picker — not a real error.
       if (message !== 'The user closed the modal.') setError(message);
       return null;
@@ -92,8 +92,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setAddress(null);
   }, []);
 
+  const clearError = useCallback(() => setError(null), []);
+
   return (
-    <WalletContext.Provider value={{ address, isConnecting, error, connect, disconnect }}>
+    <WalletContext.Provider
+      value={{ address, isConnecting, error, connect, disconnect, clearError }}
+    >
       {children}
     </WalletContext.Provider>
   );
