@@ -62,9 +62,49 @@ describe('signInWithWallet', () => {
 });
 
 describe('signInErrorMessage', () => {
-  it('reads Errors, kit rejections, and falls back otherwise', () => {
+  it('reads Errors and kit rejections, and falls back otherwise', () => {
     expect(signInErrorMessage(new Error('Nope'))).toBe('Nope');
-    expect(signInErrorMessage({ code: -3, message: 'User declined' })).toBe('User declined');
+    expect(signInErrorMessage({ code: -3, message: 'Something odd' })).toBe('Something odd');
     expect(signInErrorMessage(undefined)).toBe('Sign-in failed. Please try again.');
+  });
+
+  it('explains wallet failures: declined, timed out, ended connection', () => {
+    expect(signInErrorMessage({ code: -3, message: 'User declined' })).toBe(
+      'You declined the request in your wallet.',
+    );
+    expect(signInErrorMessage({ code: 5000, message: 'User rejected.' })).toBe(
+      'You declined the request in your wallet.',
+    );
+    expect(
+      signInErrorMessage(
+        new Error('No WalletConnect session found or it expired for the selected address.'),
+      ),
+    ).toBe('Your wallet connection has ended. Connect your wallet again.');
+  });
+
+  it("keeps the backend's own message, even when it mentions expiry", () => {
+    expect(signInErrorMessage(new ApiError('Invalid challenge: expired', 401))).toBe(
+      'Invalid challenge: expired',
+    );
+  });
+});
+
+describe('signInWithWallet steps', () => {
+  it('reports when the wallet is asked to sign, then when the backend checks it', async () => {
+    const steps: string[] = [];
+    const auth = fakeAuthService();
+    const signer = fakeSigner();
+    signer.signTransaction.mockImplementation(async (xdr) => {
+      steps.push('wallet signs');
+      return `signed:${xdr}`;
+    });
+    auth.verify.mockImplementation(async () => {
+      steps.push('backend verifies');
+      return signedIn();
+    });
+
+    await signInWithWallet(WALLET, { auth, signer, onStep: (step) => steps.push(step) });
+
+    expect(steps).toEqual(['signing', 'wallet signs', 'verifying', 'backend verifies']);
   });
 });

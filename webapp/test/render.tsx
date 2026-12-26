@@ -5,7 +5,7 @@ import { SessionProvider } from '@/components/providers/session-provider';
 import { WalletProvider } from '@/components/providers/wallet-provider';
 import type { Services } from '@/services';
 import { fakeServices } from '@/test/fixtures/circles';
-import { fakeAuthService, fakeSigner } from '@/test/fixtures/session';
+import { fakeAuthService, fakeSignInWallet, fakeSigner } from '@/test/fixtures/session';
 
 /**
  * Renders `ui` inside the app's providers, with sample-data fakes unless
@@ -19,7 +19,7 @@ export function renderWithServices(
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ServicesProvider services={value}>
       <WalletProvider>
-        <SessionProvider auth={fakeAuthService()} signer={fakeSigner()}>
+        <SessionProvider auth={fakeAuthService()} signer={fakeSigner()} wallet={fakeSignInWallet()}>
           {children}
         </SessionProvider>
       </WalletProvider>

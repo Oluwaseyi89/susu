@@ -6,10 +6,20 @@ import { shortenAddress, useWallet } from '@/components/providers/wallet-provide
 
 /** What the header button says and does, from the wallet and session state. */
 export function sessionButtonState(
-  session: Pick<ReturnType<typeof useSession>, 'status' | 'walletAddress' | 'isSigningIn'>,
+  session: Pick<ReturnType<typeof useSession>, 'status' | 'walletAddress' | 'isSigningIn'> &
+    Partial<Pick<ReturnType<typeof useSession>, 'signInStep' | 'walletApp'>>,
   wallet: Pick<ReturnType<typeof useWallet>, 'address' | 'isConnecting'>,
 ): { label: string; action: 'sign-in' | 'sign-out' | null; signedIn: boolean } {
   if (wallet.isConnecting) return { label: 'Connecting...', action: null, signedIn: false };
+  if (session.signInStep === 'signing') {
+    // The request waits in the wallet (an extension popup, or the phone app),
+    // so point the user there instead of looking stuck.
+    const label = session.walletApp ? 'Approve in your wallet app...' : 'Approve in your wallet...';
+    return { label, action: null, signedIn: false };
+  }
+  if (session.signInStep === 'connecting') {
+    return { label: 'Connecting...', action: null, signedIn: false };
+  }
   if (session.isSigningIn) return { label: 'Signing in...', action: null, signedIn: false };
   if (session.status === 'loading') return { label: 'Sign in', action: null, signedIn: false };
   if (session.status === 'signed-in' && session.walletAddress) {

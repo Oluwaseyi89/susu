@@ -31,11 +31,10 @@ for the project overview.
 - Wallet connection (Freighter and LOBSTR, via `@creit.tech/stellar-wallets-kit`)
   is wired up. Freighter is the kit's `VarialModule` (Freighter was renamed
   Varial; the kit's `modules/freighter` is an alias for it). On a desktop
-  browser this talks to the Freighter/LOBSTR extension directly; on mobile,
-  where there's no extension, set `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`
-  (free at [cloud.reown.com](https://cloud.reown.com)) so it can deep-link
-  into an already-installed wallet app over WalletConnect instead of sending
-  the user to the wallet's download page.
+  browser this talks to the Freighter/LOBSTR extension directly. Phones have
+  no extensions, so there wallets connect over WalletConnect, which needs
+  `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`. See
+  [Wallets on phones (WalletConnect)](#wallets-on-phones-walletconnect).
 - Sign-in uses the backend's cookie session (see [Sign-in and session](#sign-in-and-session)):
   the header button connects a wallet and signs the backend's challenge, and
   `proxy.ts` sends signed-out visitors away from `/profile` and `/groups/new`.
@@ -78,14 +77,14 @@ Opens at http://localhost:3000.
 `NEXT_PUBLIC_` variables are public (sent to the browser). See
 [`.env.example`](.env.example).
 
-| Variable                                | Default                               | Meaning                                                                                                    |
-| --------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`              | `/api`                                | Backend base URL. `/api` means the webapp's own origin, which forwards requests to the backend             |
-| `NEXT_PUBLIC_STELLAR_NETWORK`           | `testnet`                             | `testnet`, `public` or `futurenet`: which network the wallet signs for                                     |
-| `NEXT_PUBLIC_STELLAR_RPC_URL`           | `https://soroban-testnet.stellar.org` | Soroban RPC for simulating and sending transactions. Required on `public` (SDF runs no free mainnet RPC)   |
-| `NEXT_PUBLIC_FACTORY_CONTRACT_ID`       | the testnet factory `CB6LZHKC…DX3BH`  | The Susu factory that creates circles. Required on `public` and `futurenet`                                |
-| `NEXT_PUBLIC_DATA_SOURCE`               | `api`                                 | `mock` switches profiles and activity to sample data (e2e tests). Circles and transactions are always real |
-| `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` | none                                  | Lets mobile browsers deep-link into a wallet app over WalletConnect                                        |
+| Variable                                | Default                               | Meaning                                                                                                                  |
+| --------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_BASE_URL`              | `/api`                                | Backend base URL. `/api` means the webapp's own origin, which forwards requests to the backend                           |
+| `NEXT_PUBLIC_STELLAR_NETWORK`           | `testnet`                             | `testnet`, `public` or `futurenet`: which network the wallet signs for                                                   |
+| `NEXT_PUBLIC_STELLAR_RPC_URL`           | `https://soroban-testnet.stellar.org` | Soroban RPC for simulating and sending transactions. Required on `public` (SDF runs no free mainnet RPC)                 |
+| `NEXT_PUBLIC_FACTORY_CONTRACT_ID`       | the testnet factory `CB6LZHKC…DX3BH`  | The Susu factory that creates circles. Required on `public` and `futurenet`                                              |
+| `NEXT_PUBLIC_DATA_SOURCE`               | `api`                                 | `mock` switches profiles and activity to sample data (e2e tests). Circles and transactions are always real               |
+| `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` | none                                  | Turns on WalletConnect, the only way phones connect a wallet (see [Wallets on phones](#wallets-on-phones-walletconnect)) |
 
 `/api/*` is forwarded to the backend by a rewrite in `next.config.mjs`
 (`lib/api/backend-url.mjs`): to `https://susu-service.onrender.com` on Vercel
@@ -182,8 +181,13 @@ never sees the token and keeps nothing in localStorage. Because `/api/*` is
 rewritten to the backend, the cookie is set on the webapp's own origin.
 
 1. The header button (`components/layout/session-button.tsx`) calls
-   `useSession().signIn()`. It opens the wallet picker if no wallet is
-   connected.
+   `useSession().signIn()`. If a wallet is remembered from last time, it first
+   asks the wallet which account it will sign with
+   (`confirmWalletAddress`): an extension may have switched accounts (and
+   asking also shows its "connect this site" prompt if the site isn't
+   connected for that account), and a WalletConnect session may have ended.
+   It signs in with the account the wallet reports, or opens the wallet
+   picker when the wallet must be connected again.
 2. `services/auth/sign-in.ts` asks `POST /auth/challenge` for a challenge
    transaction, has the wallet sign it with the `networkPassphrase` the
    challenge names (`services/wallet/wallet-signer.ts`), and sends it to
@@ -192,17 +196,28 @@ rewritten to the backend, the cookie is set on the webapp's own origin.
    load, so the session survives reloads until the cookie expires.
 4. Signing out calls `POST /auth/logout` and disconnects the wallet.
 
+While the wallet holds the signature request, the button says "Approve in
+your wallet..." (with a phone wallet, "Approve in your wallet app..."), so a
+pending popup or phone prompt doesn't look like a hung page. The sign-in
+prompt under the header also shows on any page while a phone wallet waits
+(with an "Open LOBSTR"-style link when the app gave one) and whenever
+connecting or signing in failed, since the button's tooltip can't be seen on
+a phone.
+
 `useSession()` returns:
 
-| Field                  | Meaning                                                            |
-| ---------------------- | ------------------------------------------------------------------ |
-| `status`               | `'loading'`, `'signed-out'` or `'signed-in'`                       |
-| `walletAddress`        | The signed-in wallet, or `null`                                    |
-| `profile`              | Its backend profile, or `null`                                     |
-| `isSigningIn`, `error` | Progress of the last sign-in, and why it failed (declined, 401...) |
-| `signIn()`             | Connect if needed, sign the challenge, verify                      |
-| `signOut()`            | Clear the cookie and disconnect the wallet                         |
-| `refresh()`            | Re-read `GET /auth/me`                                             |
+| Field                  | Meaning                                                               |
+| ---------------------- | --------------------------------------------------------------------- |
+| `status`               | `'loading'`, `'signed-out'` or `'signed-in'`                          |
+| `walletAddress`        | The signed-in wallet, or `null`                                       |
+| `profile`              | Its backend profile, or `null`                                        |
+| `isSigningIn`, `error` | Progress of the last sign-in, and why it failed (declined, 401...)    |
+| `signInStep`           | `'connecting'`, `'signing'` (waiting on the wallet) or `'verifying'`  |
+| `walletApp`            | While a phone wallet is asked to sign: its name and a link to open it |
+| `signIn()`             | Confirm or connect the wallet, sign the challenge, verify             |
+| `clearError()`         | Forget the last error                                                 |
+| `signOut()`            | Clear the cookie and disconnect the wallet                            |
+| `refresh()`            | Re-read `GET /auth/me`                                                |
 
 `proxy.ts` (Next.js 16's renamed `middleware.ts`) runs before `/profile` and
 `/groups/new`. With no `susu_session` cookie it redirects to
@@ -236,6 +251,62 @@ With `NEXT_PUBLIC_DATA_SOURCE=mock` and no wallet connected, the screens act
 as the sample "you" (`useViewerAddress`) and say so on the page. Transactions
 still need a real wallet: they fail with "Connect a wallet to sign this
 transaction."
+
+## Wallets on phones (WalletConnect)
+
+Phone browsers have no wallet extensions. The way a phone user connects is
+WalletConnect: Susu shows a connection request, the Varial (Freighter) or
+LOBSTR app on the same phone approves it, and from then on every signature
+(the sign-in challenge and every contract call) is approved in that app.
+
+How it's wired (`services/wallet/wallet-service.ts`):
+
+- The kit's `WalletConnectModule` is registered only when
+  `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` is set and the network has a
+  WalletConnect chain (`stellar:testnet` or `stellar:pubnet`; futurenet has
+  none). The session asks for the configured network's chain: the kit
+  defaults to mainnet only, which would make the wallet refuse every testnet
+  signature.
+- The WalletConnect modal lists only Varial and LOBSTR (`includeWalletIds`,
+  no "all wallets"), with email/social login off, and follows the site's
+  light/dark theme.
+- On a phone only WalletConnect is offered (the extension entries would only
+  be "Install" links; the kit's own `hideUnsupportedWallets` option isn't
+  applied in 2.8, so the extension modules aren't registered there). On a
+  desktop the extensions are listed and WalletConnect is there too (as a QR
+  code for the phone).
+- Inside the Varial mobile app's own browser the kit connects through
+  WalletConnect directly, with no picker.
+- The WalletConnect client starts in the background; connecting and signing
+  wait for it (up to 6 s) instead of showing it as unavailable.
+- Sessions survive reloads (the WalletConnect client and the kit keep them in
+  the browser). Before sign-in, a session that ended is dropped and the
+  picker opens again.
+- `signWithWallet` gives a phone wallet 3 minutes to answer, then fails with
+  "Your wallet didn't respond in time...". Declined requests, ended sessions
+  and a client still starting each get a plain message
+  (`services/wallet/wallet-errors.ts`).
+- With no project ID, a phone user who taps sign-in is told that wallet
+  extensions don't work on phones and to use a desktop browser.
+
+Turning it on (once per deployment):
+
+1. Create a free project at [cloud.reown.com](https://cloud.reown.com)
+   (Reown is WalletConnect's company) and copy its project ID.
+2. In the project's settings, add the site's domains to the allowed domains:
+   `susu-cycle.vercel.app`, and `localhost` for local testing.
+3. Set `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID` to that ID in Vercel (Project
+   → Settings → Environment Variables, Production and Preview) and in
+   `.env.local` for local runs.
+4. Redeploy: `NEXT_PUBLIC_*` values are built into the bundle.
+
+What's known about wallet support: the WalletConnect Stellar spec defines
+`stellar_signXDR` (sign a whole transaction envelope, which covers Soroban
+contract calls), and LOBSTR and Varial are the Stellar wallets the kit
+features for WalletConnect. Whether each app's current version shows and
+signs Soroban contract calls over WalletConnect hasn't been checked on a real
+phone yet; test sign-in and a contribution on testnet with each app before
+relying on it.
 
 ## Contract calls
 

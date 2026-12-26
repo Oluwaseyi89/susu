@@ -47,6 +47,31 @@ describe('sessionButtonState', () => {
     );
   });
 
+  it('points to the wallet while it waits for a signature', () => {
+    expect(
+      sessionButtonState({ ...signedOut, isSigningIn: true, signInStep: 'signing' }, noWallet),
+    ).toEqual({ label: 'Approve in your wallet...', action: null, signedIn: false });
+    expect(
+      sessionButtonState(
+        {
+          ...signedOut,
+          isSigningIn: true,
+          signInStep: 'signing',
+          walletApp: { name: 'LOBSTR', href: 'lobstr://' },
+        },
+        noWallet,
+      ).label,
+    ).toBe('Approve in your wallet app...');
+    expect(
+      sessionButtonState({ ...signedOut, isSigningIn: true, signInStep: 'connecting' }, noWallet)
+        .label,
+    ).toBe('Connecting...');
+    expect(
+      sessionButtonState({ ...signedOut, isSigningIn: true, signInStep: 'verifying' }, noWallet)
+        .label,
+    ).toBe('Signing in...');
+  });
+
   it('shows the signed-in wallet and offers sign-out', () => {
     expect(
       sessionButtonState(
@@ -85,7 +110,7 @@ describe('SessionButton', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
         'title',
-        'User declined the request',
+        'You declined the request in your wallet.',
       ),
     );
   });

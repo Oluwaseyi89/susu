@@ -1,10 +1,14 @@
 import type { SignedIn } from '@/lib/domain/session';
 import type { AuthService } from '@/services/auth/auth-service';
+import { ApiError } from '@/lib/api/errors';
+import { rawMessage, walletErrorMessage, walletErrorReason } from '@/services/wallet/wallet-errors';
 import type { WalletSigner } from '@/services/wallet/wallet-signer';
 
 export interface SignInDeps {
   auth: AuthService;
   signer: WalletSigner;
+  /** Told when the wallet is asked to sign, and when the backend is checking the signature. */
+  onStep?: (step: 'signing' | 'verifying') => void;
 }
 
 /**
@@ -18,23 +22,23 @@ export interface SignInDeps {
  */
 export async function signInWithWallet(
   address: string,
-  { auth, signer }: SignInDeps,
+  { auth, signer, onStep }: SignInDeps,
 ): Promise<SignedIn> {
   const challenge = await auth.challenge(address);
+  onStep?.('signing');
   const signed = await signer.signTransaction(challenge.transaction, {
     address,
     networkPassphrase: challenge.networkPassphrase,
   });
+  onStep?.('verifying');
   return auth.verify(signed);
 }
 
 /** A readable message from whatever the wallet kit or the API threw. */
 export function signInErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  // The wallet kit rejects with a plain `{ code, message }` object.
-  if (error && typeof error === 'object' && 'message' in error) {
-    const message = (error as { message: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return 'Sign-in failed. Please try again.';
+  // Wallet failures (declined, timed out, session ended) get a wallet message;
+  // the backend's errors keep their own.
+  if (error instanceof ApiError) return error.message || 'Sign-in failed. Please try again.';
+  if (walletErrorReason(error) !== 'unknown') return walletErrorMessage(error);
+  return rawMessage(error) ?? 'Sign-in failed. Please try again.';
 }

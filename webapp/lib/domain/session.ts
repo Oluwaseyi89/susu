@@ -30,3 +30,9 @@ export interface Session {
 }
 
 export type SessionStatus = 'loading' | 'signed-out' | 'signed-in';
+
+/**
+ * Where a sign-in is: choosing or reconnecting the wallet, waiting for the
+ * wallet to approve the challenge signature, or the backend checking it.
+ */
+export type SignInStep = 'connecting' | 'signing' | 'verifying';

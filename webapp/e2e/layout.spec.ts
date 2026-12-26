@@ -100,7 +100,10 @@ test('the header does not cover a section scrolled into view', async ({ page }) 
   expect(heading!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
 });
 
-test('the wallet button opens the wallet picker', async ({ page }) => {
+test('the wallet button opens the wallet picker', async ({ page }, testInfo) => {
+  // Phones have no wallet extensions; without a WalletConnect project ID (as
+  // in this build) there is no way to connect one, so a phone is told why.
+  test.skip(testInfo.project.name === 'mobile', 'covered by the phone test below');
   await page.goto('/groups');
   const wallet = page.getByRole('button', { name: /connect wallet/i });
   await expect(wallet).toBeVisible();
@@ -110,6 +113,21 @@ test('the wallet button opens the wallet picker', async ({ page }) => {
 
   // While the picker is open the button waits for the user.
   await expect(page.getByRole('button', { name: /connecting/i })).toBeVisible();
+});
+
+test('on a phone without WalletConnect, the wallet button explains why it cannot connect', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'phones only');
+  await page.goto('/groups');
+  const wallet = page.getByRole('button', { name: /connect wallet/i });
+  await expect(wallet).toBeEnabled();
+
+  await wallet.click();
+
+  await expect(page.getByText(/Phone browsers can't use wallet extensions/)).toBeVisible();
+  await page.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(page.getByText(/Phone browsers can't use wallet extensions/)).toBeHidden();
 });
 
 test('the contribute sheet opens and closes', async ({ page }) => {

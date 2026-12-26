@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { AuthChallenge, Session, SignedIn } from '@/lib/domain/session';
 import type { AuthService } from '@/services/auth/auth-service';
+import type { SignInWallet } from '@/components/providers/session-provider';
 import type { WalletSigner } from '@/services/wallet/wallet-signer';
 
 /** A valid testnet account address, for sign-in tests. */
@@ -55,4 +56,17 @@ export function fakeSigner() {
   return {
     signTransaction: vi.fn<WalletSigner['signTransaction']>(async (xdr) => `signed:${xdr}`),
   } satisfies WalletSigner;
+}
+
+/**
+ * Sign-in's wallet checks, for tests: the remembered account is still the
+ * one the wallet signs with (override `confirmAddress` to switch or drop it),
+ * and there's no phone wallet app to open.
+ */
+export function fakeSignInWallet(overrides: Partial<SignInWallet> = {}) {
+  return {
+    confirmAddress: vi.fn<SignInWallet['confirmAddress']>(async (remembered) => remembered),
+    appLink: vi.fn<SignInWallet['appLink']>(async () => null),
+    ...overrides,
+  } satisfies SignInWallet;
 }

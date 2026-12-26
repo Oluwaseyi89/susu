@@ -10,14 +10,14 @@ export interface WalletSigner {
   ): Promise<string>;
 }
 
-/** Signs through @creit.tech/stellar-wallets-kit (whichever wallet the user connected). Client-only. */
+/**
+ * Signs through the wallet kit (whichever wallet the user connected: an
+ * extension, or a phone app over WalletConnect). Client-only. Failures
+ * reject with a WalletError whose message is fit to show.
+ */
 export const kitWalletSigner: WalletSigner = {
-  async signTransaction(xdr, { address, networkPassphrase }) {
-    const { StellarWalletsKit } = await import('@creit.tech/stellar-wallets-kit');
-    const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, {
-      address,
-      networkPassphrase,
-    });
-    return signedTxXdr;
+  async signTransaction(xdr, options) {
+    const { signWithWallet } = await import('@/services/wallet/wallet-service');
+    return signWithWallet(xdr, options);
   },
 };
