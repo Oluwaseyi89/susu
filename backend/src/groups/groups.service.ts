@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ChainEvent } from '../domain/chain-event.js';
 import type { Circle } from '../domain/circle.js';
 import type { Cycle } from '../domain/cycle.js';
-import type { Member } from '../domain/member.js';
+import { type CircleView, type MemberView, ProfileViews } from '../profile/profile-views.js';
 import { ChainEventRepository } from '../repositories/chain-event.repository.js';
 import { CircleRepository, type ListCirclesParams } from '../repositories/circle.repository.js';
 import { CycleRepository } from '../repositories/cycle.repository.js';
@@ -15,10 +15,10 @@ export interface InviteView {
   invitedAt: Date;
 }
 
-export interface GroupDetail extends Circle {
-  members: Member[];
+export type GroupDetail = CircleView & {
+  members: MemberView[];
   cycles: Cycle[];
-}
+};
 
 /** Read-only queries about circles. Depends only on repository interfaces. */
 @Injectable()
@@ -29,11 +29,13 @@ export class GroupsService {
     private readonly cycles: CycleRepository,
     private readonly events: ChainEventRepository,
     private readonly invites: InviteRepository,
+    private readonly views: ProfileViews,
   ) {}
 
   /** The public list: invite-only circles are left out. */
-  listGroups(params: ListCirclesParams): Promise<Circle[]> {
-    return this.circles.list({ ...params, includeInviteOnly: false });
+  async listGroups(params: ListCirclesParams): Promise<CircleView[]> {
+    const circles = await this.circles.list({ ...params, includeInviteOnly: false });
+    return circles.map((circle) => this.views.circle(circle));
   }
 
   async getGroup(address: string): Promise<GroupDetail> {
@@ -42,13 +44,18 @@ export class GroupsService {
       this.members.listByCircle(address),
       this.cycles.listByCircle(address),
     ]);
-    return { ...circle, members, cycles };
+    return {
+      ...this.views.circle(circle),
+      members: members.map((member) => this.views.member(member)),
+      cycles,
+    };
   }
 
   /** The circle's members, in rotation order. */
-  async getMembers(address: string): Promise<Member[]> {
+  async getMembers(address: string): Promise<MemberView[]> {
     await this.requireCircle(address);
-    return this.members.listByCircle(address);
+    const members = await this.members.listByCircle(address);
+    return members.map((member) => this.views.member(member));
   }
 
   /** The circle's cycles so far, oldest first. */
