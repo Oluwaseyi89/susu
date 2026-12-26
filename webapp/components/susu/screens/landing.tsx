@@ -43,8 +43,15 @@ export function LandingScreen() {
             <i />
             <i />
           </div>
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
+          {/* The tracks hold the rings' size and never move; only the rings inside them
+              spin. A rotating box grows with the angle, so a bare spinning ring made the
+              page scroll sideways on phones. */}
+          <div className="orbit-track orbit-track-one">
+            <div className="orbit orbit-one" />
+          </div>
+          <div className="orbit-track orbit-track-two">
+            <div className="orbit orbit-two" />
+          </div>
           <div className="orbit-center">
             <div className="orbit-star">s</div>
             <span>SAVING IN CIRCLE</span>

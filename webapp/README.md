@@ -403,7 +403,19 @@ Playwright runs every spec in three projects:
 `e2e/layout.spec.ts` checks every route at each width: the header stays at the
 top after scrolling, nothing scrolls sideways, and the right navigation shows.
 It also checks the wallet button, the contribute sheet, a join attempt
-without a wallet (the failed state) and the create form. `e2e/support/mock-api.ts`
+without a wallet (the failed state) and the create form.
+
+`e2e/responsive.spec.ts` checks that no page scrolls sideways at 320, 360,
+375, 390 and 414px (mobile project) and at 768, 820, 1024, 1280 and 1440px
+(desktop project), on every route and with the transaction sheet open. It
+names any element that sticks out of the viewport, and it pauses running
+animations and checks them at eight points of their cycle, because a page
+can fit at load and overflow a few seconds later. That is how the landing
+page's spinning ring overflowed: a rotating box grows with its angle (a
+300px ring is 424px wide at 45°). So anything decorative that rotates sits
+inside a fixed, clipping wrapper (`.orbit-track`), and only the inside spins.
+
+`e2e/support/mock-api.ts`
 answers `/api/v1/*` from the sample data, the build uses
 `NEXT_PUBLIC_DATA_SOURCE=mock` (set in `playwright.config.ts` and in CI), and
 requests to other hosts are blocked, so no backend, wallet or network is

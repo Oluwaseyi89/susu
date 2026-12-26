@@ -559,19 +559,31 @@ main {
   display: grid;
   place-items: center;
 }
+/* A ring's size, fixed in place. It clips the spinning ring's box, whose
+   corners swing out as it turns (the ring itself always fits), so the
+   rotation never widens the page. Shrinks with narrow screens. */
+.orbit-track {
+  position: absolute;
+  max-width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.orbit-track-one {
+  width: 365px;
+}
+.orbit-track-two {
+  width: 270px;
+}
 .orbit {
   position: absolute;
+  inset: 0;
   border: 1px solid #e2dfd6;
   border-radius: 50%;
 }
 .orbit-one {
-  width: 365px;
-  height: 365px;
   animation: orbit-spin 110s linear infinite;
 }
 .orbit-two {
-  width: 270px;
-  height: 270px;
   border-style: dashed;
   border-color: #dedbd2;
   animation: orbit-spin-reverse 80s linear infinite;
@@ -2898,13 +2910,11 @@ main {
   .landing-art {
     min-height: 350px;
   }
-  .orbit-one {
+  .orbit-track-one {
     width: 300px;
-    height: 300px;
   }
-  .orbit-two {
+  .orbit-track-two {
     width: 224px;
-    height: 224px;
   }
   .orbit-center {
     width: 145px;
