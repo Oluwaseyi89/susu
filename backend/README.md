@@ -101,6 +101,19 @@ Circles include `firstDue` (ISO time cycle 1's contributions are due, or
 `null`) and `inviteOnly`. Invite-only means only invited wallets can join;
 membership and amounts are still public on-chain.
 
+Names and avatars come with the data, so the webapp needs no request per
+member:
+
+- every **member** (in `GET /v1/groups/:address`, `GET /v1/groups/:address/members`
+  and memberships in `GET /v1/members/:address` and `GET /v1/me`) has a
+  `profile: { displayName, avatarUrl } | null`;
+- every **circle** has an `initiatorProfile` of the same shape for its creator.
+
+Both are read in the same query as the row, through the existing foreign keys
+(`members.wallet_address` and `circles.initiator_address` → `users`), and are
+`null` only when the wallet has no user row. Display names are self-chosen,
+neither unique nor verified, so clients should show the address too.
+
 A wallet's **`groupContractIds`** are the addresses of every circle it
 belongs to or created, once each, newest first. Its **`reputation`** comes
 from the mirrored contract state:
@@ -447,9 +460,12 @@ when backend files change on `main` and CI passes.
      also works over IPv4, which Render needs.
    - `AUTH_SERVER_SECRET_KEY`: a fresh secret seed, not one used elsewhere
      (`stellar keys generate susu-auth-prod && stellar keys secret susu-auth-prod`)
-   - `AUTH_HOME_DOMAIN`: the webapp's domain, e.g. `susu.vercel.app`
-   - `AUTH_WEB_AUTH_DOMAIN`: this service's domain, e.g.
-     `susu-backend.onrender.com`
+   - `AUTH_HOME_DOMAIN`: the webapp's host, e.g. `susu-cycle.vercel.app`
+   - `AUTH_WEB_AUTH_DOMAIN`: the host the browser sends sign-in requests to.
+     The webapp proxies `/api` to this service, so that is also the webapp's
+     host, e.g. `susu-cycle.vercel.app`
+   - Both are bare hosts: no `https://`, path or trailing slash. The service
+     refuses to start with a URL there.
 4. Wait for the first deploy: the log shows the migrations, then the app
    starting. Then `curl https://<service>.onrender.com/health`.
 
@@ -504,8 +520,8 @@ Validated at startup by `src/config/env.schema.ts`. See `.env.example`.
 | `NODE_ENV` | No | `development` | `development`, `production` or `test` |
 | `AUTH_SERVER_SECRET_KEY` | Yes | | Secret seed (S...) that signs sign-in challenges. Needs no funded account. Generate one with `stellar keys generate susu-auth && stellar keys secret susu-auth` |
 | `STELLAR_NETWORK_PASSPHRASE` | No | testnet | Network the challenges are built for |
-| `AUTH_HOME_DOMAIN` | No | `localhost` | Domain named in the challenge, e.g. the webapp's domain |
-| `AUTH_WEB_AUTH_DOMAIN` | No | `localhost` | Domain of the service issuing challenges, e.g. the backend's domain |
+| `AUTH_HOME_DOMAIN` | No | `localhost` | Bare host named in the challenge: the webapp's, e.g. `susu-cycle.vercel.app`. A URL (`https://…`, a path or a trailing slash) stops the app from starting |
+| `AUTH_WEB_AUTH_DOMAIN` | No | `localhost` | Bare host the browser sends sign-in requests to (the challenge's `web_auth_domain`). Behind the webapp's `/api` proxy that is the webapp's host, e.g. `susu-cycle.vercel.app`. Same rules as `AUTH_HOME_DOMAIN` |
 | `AUTH_CHALLENGE_TTL_SECONDS` | No | `300` | How long a challenge can be signed and sent back (30–900) |
 | `JWT_SECRET` | Yes | | Signs session JWTs. At least 32 characters: `openssl rand -base64 48` |
 | `JWT_TTL_SECONDS` | No | `3600` | Session length (60 seconds to 7 days) |
