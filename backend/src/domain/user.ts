@@ -15,3 +15,14 @@ export interface UserProfile {
   displayName?: string | null;
   avatarPath?: string | null;
 }
+
+/**
+ * The public part of a wallet's profile, as stored: what other people see
+ * next to the wallet in a circle. Read through the members/circles foreign
+ * keys to users, so it comes with the row, not from an extra query.
+ */
+export interface ProfileSummary {
+  displayName: string | null;
+  /** Path of the avatar image in Supabase Storage. */
+  avatarPath: string | null;
+}
