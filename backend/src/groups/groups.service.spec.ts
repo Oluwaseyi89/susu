@@ -8,7 +8,16 @@ import {
   aCycle,
   aMember,
 } from '../../test/support/builders.js';
+import { FakeStorageGateway } from '../../test/support/fake-storage.gateway.js';
+import type { Circle } from '../domain/circle.js';
+import type { Member } from '../domain/member.js';
+import { ProfileViews } from '../profile/profile-views.js';
+import { StorageGateway } from '../storage/storage-gateway.js';
 import { GroupsService } from './groups.service.js';
+
+/** As the API returns them when the wallet has no profile row. */
+const circleView = (circle: Circle) => ({ ...circle, initiatorProfile: null });
+const memberView = (member: Member) => ({ ...member, profile: null });
 
 describe('GroupsService', () => {
   let service: GroupsService;
@@ -17,7 +26,12 @@ describe('GroupsService', () => {
   beforeEach(async () => {
     repos = inMemoryRepositories();
     const moduleRef = await Test.createTestingModule({
-      providers: [GroupsService, ...repos.providers],
+      providers: [
+        GroupsService,
+        ProfileViews,
+        { provide: StorageGateway, useValue: new FakeStorageGateway() },
+        ...repos.providers,
+      ],
     }).compile();
     service = moduleRef.get(GroupsService);
   });
@@ -29,8 +43,10 @@ describe('GroupsService', () => {
       const recent = aCircle({ createdAt: new Date('2026-12-18T00:00:00Z') });
       for (const c of [old, mid, recent]) await repos.circles.upsert(c);
 
-      expect(await service.listGroups({ limit: 2, offset: 0 })).toEqual([recent, mid]);
-      expect(await service.listGroups({ limit: 2, offset: 2 })).toEqual([old]);
+      expect(await service.listGroups({ limit: 2, offset: 0 })).toEqual(
+        [recent, mid].map(circleView),
+      );
+      expect(await service.listGroups({ limit: 2, offset: 2 })).toEqual([circleView(old)]);
     });
   });
 
@@ -54,8 +70,8 @@ describe('GroupsService', () => {
       await repos.members.upsert(aMember());
 
       expect(await service.getGroup(circle.address)).toEqual({
-        ...circle,
-        members: [first, second],
+        ...circleView(circle),
+        members: [first, second].map(memberView),
         cycles: [cycle1, cycle2],
       });
     });
@@ -87,7 +103,7 @@ describe('GroupsService', () => {
       await repos.circles.upsert(open);
       await repos.circles.upsert(inviteOnly);
 
-      expect(await service.listGroups({ limit: 10, offset: 0 })).toEqual([open]);
+      expect(await service.listGroups({ limit: 10, offset: 0 })).toEqual([circleView(open)]);
       expect((await service.getGroup(inviteOnly.address)).inviteOnly).toBe(true);
     });
 
@@ -124,13 +140,49 @@ describe('GroupsService', () => {
       await repos.cycles.upsert(c2);
       await repos.cycles.upsert(c1);
 
-      expect(await service.getMembers(circle.address)).toEqual([first, second]);
+      expect(await service.getMembers(circle.address)).toEqual([first, second].map(memberView));
       expect(await service.getCycles(circle.address)).toEqual([c1, c2]);
     });
 
     it('throws NotFoundException for an unknown circle', async () => {
       await expect(service.getMembers(aCircle().address)).rejects.toBeInstanceOf(NotFoundException);
       await expect(service.getCycles(aCircle().address)).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('profiles', () => {
+    it("includes each member's and the creator's display name and avatar URL", async () => {
+      const creator = accountAddress();
+      const other = accountAddress();
+      const circle = aCircle({ initiatorAddress: creator });
+      await repos.circles.upsert(circle);
+      await repos.members.upsert(
+        aMember({ circleAddress: circle.address, walletAddress: creator, position: 0 }),
+      );
+      await repos.members.upsert(
+        aMember({ circleAddress: circle.address, walletAddress: other, position: 1 }),
+      );
+      await repos.users.upsert({
+        walletAddress: creator,
+        displayName: 'Ada',
+        avatarPath: `avatars/${creator}/a.png`,
+      });
+      await repos.users.upsert({ walletAddress: other, displayName: null });
+
+      const ada = {
+        displayName: 'Ada',
+        avatarUrl: `https://storage.test/public/avatars/${creator}/a.png`,
+      };
+      const detail = await service.getGroup(circle.address);
+      expect(detail.initiatorProfile).toEqual(ada);
+      expect(detail.members.map((m) => m.profile)).toEqual([
+        ada,
+        { displayName: null, avatarUrl: null },
+      ]);
+      expect((await service.getMembers(circle.address))[0].profile).toEqual(ada);
+      expect((await service.listGroups({ limit: 10, offset: 0 }))[0].initiatorProfile).toEqual(ada);
+      // Never the storage path itself.
+      expect(JSON.stringify(detail)).not.toContain('avatarPath');
     });
   });
 });
