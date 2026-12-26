@@ -254,6 +254,15 @@ main {
   color: var(--terra);
   font-size: 13px;
 }
+.sign-in-prompt .sign-in-dismiss {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 /* Site footer */
 .site-footer {
