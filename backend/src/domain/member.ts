@@ -1,3 +1,5 @@
+import type { ProfileSummary } from './user.js';
+
 /** A member's standing in one circle. */
 export interface Member {
   circleAddress: string;
@@ -10,4 +12,9 @@ export interface Member {
   paidOut: boolean;
   missedCount: number;
   joinedAt: Date;
+  /**
+   * The member's profile, joined in on reads (null when the wallet has no
+   * user row). Ignored on writes.
+   */
+  profile?: ProfileSummary | null;
 }
