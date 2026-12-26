@@ -5,7 +5,7 @@ import type { Contribution } from '../../src/domain/contribution.js';
 import type { Cycle } from '../../src/domain/cycle.js';
 import type { IndexerCursor } from '../../src/domain/indexer-cursor.js';
 import type { Member } from '../../src/domain/member.js';
-import type { User, UserProfile } from '../../src/domain/user.js';
+import type { ProfileSummary, User, UserProfile } from '../../src/domain/user.js';
 import { DatabaseHealth } from '../../src/health/database-health.js';
 import { AuthChallengeRepository } from '../../src/repositories/auth-challenge.repository.js';
 import { ChainEventRepository } from '../../src/repositories/chain-event.repository.js';
@@ -29,11 +29,28 @@ import { UserRepository } from '../../src/repositories/user.repository.js';
 const newestFirst = (a: Circle, b: Circle) => b.createdAt.getTime() - a.createdAt.getTime();
 const oldestLedgerFirst = (a: Circle, b: Circle) => a.createdLedger - b.createdLedger;
 
+/** Profile lookups for the fakes' joined reads, like Prisma's include of users. */
+interface ProfileSource {
+  summaryOf(walletAddress: string): ProfileSummary | null;
+}
+
 export class InMemoryCircleRepository extends CircleRepository {
   readonly rows = new Map<string, Circle>();
 
+  /** With `users`, reads join in the initiator's profile, as the Prisma repository does. */
+  constructor(private readonly users?: ProfileSource) {
+    super();
+  }
+
+  private joined(circle: Circle): Circle {
+    return this.users
+      ? { ...circle, initiatorProfile: this.users.summaryOf(circle.initiatorAddress) }
+      : circle;
+  }
+
   findByAddress(address: string) {
-    return Promise.resolve(this.rows.get(address) ?? null);
+    const circle = this.rows.get(address);
+    return Promise.resolve(circle ? this.joined(circle) : null);
   }
 
   list({ limit, offset, includeInviteOnly = false }: ListCirclesParams) {
@@ -41,7 +58,8 @@ export class InMemoryCircleRepository extends CircleRepository {
       [...this.rows.values()]
         .filter((c) => includeInviteOnly || !c.inviteOnly)
         .sort(newestFirst)
-        .slice(offset, offset + limit),
+        .slice(offset, offset + limit)
+        .map((c) => this.joined(c)),
     );
   }
 
@@ -57,16 +75,24 @@ export class InMemoryCircleRepository extends CircleRepository {
 
   listByInitiator(walletAddress: string) {
     return Promise.resolve(
-      [...this.rows.values()].filter((c) => c.initiatorAddress === walletAddress).sort(newestFirst),
+      [...this.rows.values()]
+        .filter((c) => c.initiatorAddress === walletAddress)
+        .sort(newestFirst)
+        .map((c) => this.joined(c)),
     );
   }
 
   listByAddresses(addresses: string[]) {
-    return Promise.resolve([...this.rows.values()].filter((c) => addresses.includes(c.address)));
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((c) => addresses.includes(c.address))
+        .map((c) => this.joined(c)),
+    );
   }
 
   upsert(circle: Circle) {
-    this.rows.set(circle.address, { ...circle });
+    const { initiatorProfile: _read, ...stored } = circle;
+    this.rows.set(circle.address, stored);
     return Promise.resolve();
   }
 }
@@ -74,21 +100,34 @@ export class InMemoryCircleRepository extends CircleRepository {
 export class InMemoryMemberRepository extends MemberRepository {
   readonly rows: Member[] = [];
 
+  /** With `users`, reads join in each member's profile, as the Prisma repository does. */
+  constructor(private readonly users?: ProfileSource) {
+    super();
+  }
+
+  private joined(member: Member): Member {
+    return this.users ? { ...member, profile: this.users.summaryOf(member.walletAddress) } : member;
+  }
+
   listByCircle(circleAddress: string) {
     return Promise.resolve(
       this.rows
         .filter((m) => m.circleAddress === circleAddress)
-        .sort((a, b) => a.position - b.position),
+        .sort((a, b) => a.position - b.position)
+        .map((m) => this.joined(m)),
     );
   }
 
   listByWallet(walletAddress: string) {
-    return Promise.resolve(this.rows.filter((m) => m.walletAddress === walletAddress));
+    return Promise.resolve(
+      this.rows.filter((m) => m.walletAddress === walletAddress).map((m) => this.joined(m)),
+    );
   }
 
   async upsert(member: Member) {
     await this.remove(member.circleAddress, member.walletAddress);
-    this.rows.push({ ...member });
+    const { profile: _read, ...stored } = member;
+    this.rows.push(stored);
   }
 
   remove(circleAddress: string, walletAddress: string) {
@@ -181,8 +220,13 @@ export class InMemoryChainEventRepository extends ChainEventRepository {
   }
 }
 
-export class InMemoryUserRepository extends UserRepository {
+export class InMemoryUserRepository extends UserRepository implements ProfileSource {
   readonly rows = new Map<string, User>();
+
+  summaryOf(walletAddress: string): ProfileSummary | null {
+    const user = this.rows.get(walletAddress);
+    return user ? { displayName: user.displayName, avatarPath: user.avatarPath } : null;
+  }
 
   findByWallet(walletAddress: string) {
     return Promise.resolve(this.rows.get(walletAddress) ?? null);
@@ -303,13 +347,14 @@ export class FakeDatabaseHealth extends DatabaseHealth {
 
 /** One of each fake, plus Nest providers that bind them to the interfaces. */
 export function inMemoryRepositories() {
+  const users = new InMemoryUserRepository();
   const repos = {
-    circles: new InMemoryCircleRepository(),
-    members: new InMemoryMemberRepository(),
+    circles: new InMemoryCircleRepository(users),
+    members: new InMemoryMemberRepository(users),
     cycles: new InMemoryCycleRepository(),
     contributions: new InMemoryContributionRepository(),
     events: new InMemoryChainEventRepository(),
-    users: new InMemoryUserRepository(),
+    users,
     cursors: new InMemoryIndexerCursorRepository(),
     challenges: new InMemoryAuthChallengeRepository(),
     invites: new InMemoryInviteRepository(),
