@@ -1,0 +1,432 @@
+/*
+ * Dark theme: "midnight ink with ember accents".
+ *
+ * Applies when <html data-theme="dark">. layout.tsx sets that attribute
+ * before first paint, from the saved choice or else the system preference,
+ * and ThemeToggle keeps it in step, so this one selector covers both.
+ *
+ * Only colours live here. Light mode keeps its values in globals.css; this
+ * file overrides the shared tokens first, then the handful of components
+ * whose light colours are written as literals there. Contrast pairs are
+ * checked in app/theme-contrast.test.ts.
+ */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces, darkest to lightest. */
+  --background: #0e1118;
+  --paper: #161a22;
+  --card: #161a22;
+  --raised: #1b2029;
+  --secondary: #1e242e;
+  --muted: #1e242e;
+  --sunken: #262d39;
+
+  /* Lines. */
+  --border: #29303c;
+  --line-strong: #353d4b;
+
+  /* Text. */
+  --foreground: #e8ebf1;
+  --heading: #f4efe6;
+  --muted-foreground: #a0a8b6;
+  --text-soft: #9aa3b2;
+
+  /* Accents, as text on dark surfaces. */
+  --terra: #ef9474;
+  --gold: #e9c46f;
+  --green: #8fc79a;
+  --danger: #ff8a7a;
+  --periwinkle: #b9c7f5;
+
+  /* Accents as fills under white text (avatars, badges). */
+  --indigo: #3f5699;
+  --fill-terra: #b05a3e;
+  --fill-gold: #9a6c22;
+  --fill-slate: #5f6b7c;
+  --fill-green: #3f7a4e;
+
+  /* Translucent tints for icon tiles, chips and status pills. */
+  --tint-neutral: #1e242e;
+  --tint-terra: rgba(239, 148, 116, 0.14);
+  --tint-gold: rgba(233, 196, 111, 0.14);
+  --tint-indigo: rgba(143, 166, 240, 0.16);
+  --tint-green: rgba(143, 199, 154, 0.14);
+
+  --primary: #8fa6f0;
+  --primary-foreground: #0e1118;
+
+  /* Chrome. */
+  --header-bg: rgba(14, 17, 24, 0.86);
+  --header-line: rgba(255, 255, 255, 0.06);
+  --bottom-nav-bg: rgba(22, 26, 34, 0.94);
+  --button-bg: #ef9474;
+  --button-fg: #1a110c;
+  --button-hover: #f4a689;
+  --footer-bg: #090b10;
+  --footer-fg: #b4bccb;
+  --footer-strong: #f4efe6;
+  --footer-soft: #949dac;
+  --footer-faint: #848d9c;
+  --footer-line: #1e242e;
+  --footer-chip-line: #29303c;
+  --footer-chip-fg: #b4bccb;
+  --footer-chip-hover: rgba(239, 148, 116, 0.1);
+  --footer-chip-hover-line: rgba(239, 148, 116, 0.45);
+}
+
+/* Components whose light colours are literals in globals.css. */
+:root[data-theme='dark'] {
+  /* Header and navigation */
+  .nav-link,
+  .bottom-nav-item {
+    color: var(--text-soft);
+  }
+  /* Keep the hover and current-page highlights over the softer base. */
+  .nav-link:hover,
+  .nav-link.active,
+  .bottom-nav-item.active {
+    color: var(--heading);
+  }
+  .icon-button {
+    color: var(--muted-foreground);
+  }
+  .wallet-button {
+    border-color: var(--line-strong);
+  }
+  .brand-mark {
+    background: var(--fill-terra);
+  }
+  .site-footer {
+    border-top: 1px solid var(--footer-line);
+  }
+  .bottom-nav {
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .bottom-nav-create .bottom-nav-icon {
+    background: var(--button-bg);
+    color: var(--button-fg);
+    box-shadow: 0 8px 18px rgba(239, 148, 116, 0.28);
+  }
+  .bottom-nav-create.active .bottom-nav-icon {
+    background: var(--periwinkle);
+    color: var(--background);
+    box-shadow: 0 8px 18px rgba(143, 166, 240, 0.28);
+  }
+
+  /* Buttons */
+  .join-submit {
+    background: var(--button-bg);
+    color: var(--button-fg);
+  }
+  .button-icon {
+    border-color: rgba(26, 17, 12, 0.3);
+  }
+  .ghost-button,
+  .quiet-button {
+    border-color: var(--line-strong);
+  }
+  .ghost-button:hover {
+    border-color: var(--terra);
+    background: rgba(239, 148, 116, 0.08);
+  }
+  .quiet-button {
+    color: var(--foreground);
+  }
+  .modal-close {
+    background: var(--secondary);
+  }
+
+  /* Status pills */
+  .status-forming {
+    background: var(--tint-gold);
+    color: var(--gold);
+  }
+  .status-active {
+    background: var(--tint-indigo);
+    color: var(--periwinkle);
+  }
+  .status-completed {
+    background: var(--tint-terra);
+    color: var(--terra);
+  }
+
+  /* Avatars */
+  .avatar-indigo,
+  .orbit-star,
+  .person-three b,
+  .tiny-avatars i:nth-child(3) {
+    background: var(--indigo);
+  }
+  .avatar-gold,
+  .person-two b,
+  .tiny-avatars i:nth-child(2) {
+    background: var(--fill-gold);
+  }
+  .avatar-terra,
+  .person-one b,
+  .tiny-avatars i,
+  .recipient-avatar,
+  .profile-avatar {
+    background: var(--fill-terra);
+  }
+  .avatar-slate,
+  .person-four b,
+  .legend-slate {
+    background: var(--fill-slate);
+  }
+  .avatar-more,
+  .tiny-avatars i:nth-child(4) {
+    background: var(--sunken);
+    color: var(--heading);
+  }
+  .recipient-avatar,
+  .recipient-avatar i,
+  .profile-avatar span {
+    border-color: var(--paper);
+  }
+  .recipient-avatar i,
+  .profile-avatar span,
+  .status-check.done {
+    background: var(--fill-green);
+  }
+  .status-check.done {
+    border-color: var(--fill-green);
+  }
+  .status-check {
+    border-color: var(--line-strong);
+  }
+
+  /* Tinted icon tiles */
+  .indigo-soft,
+  .symbol-indigo,
+  .tone-indigo {
+    background: var(--tint-indigo);
+    color: var(--periwinkle);
+  }
+  .terra-soft,
+  .symbol-terra,
+  .tone-terra,
+  .form-step,
+  .join-hero-icon {
+    background: var(--tint-terra);
+    color: var(--terra);
+  }
+  .gold-soft,
+  .symbol-gold,
+  .tone-gold,
+  .turn-badge {
+    background: var(--tint-gold);
+    color: var(--gold);
+  }
+  .tone-muted,
+  .list-heading h2 span,
+  .profile-section-head h2 span {
+    background: var(--tint-neutral);
+    color: var(--text-soft);
+  }
+  .success-icon {
+    background: var(--tint-green);
+    color: var(--green);
+  }
+
+  /* Landing art */
+  .orbit,
+  .orbit-two,
+  .wheel-outer {
+    border-color: var(--line-strong);
+  }
+  .orbit-center,
+  .wheel-center {
+    background: var(--raised);
+    box-shadow:
+      inset 0 0 0 1px var(--border),
+      0 0 60px rgba(239, 148, 116, 0.08);
+  }
+  .cycle-note {
+    border-color: var(--border);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  .how-number {
+    color: #4a5363;
+  }
+  .summary-decoration:after {
+    background: rgba(233, 196, 111, 0.06);
+  }
+
+  /* Lines and rules */
+  .summary-divider,
+  .rotation-footer-rule {
+    background: var(--border);
+  }
+  .group-card-bottom {
+    border-top-color: var(--border);
+  }
+  .activity-entry {
+    border-bottom-color: var(--border);
+  }
+  .cycle-note,
+  .inline-verify,
+  .contribute-sheet {
+    border-color: var(--border);
+  }
+  .sheet-handle {
+    background: var(--line-strong);
+  }
+
+  /* Cards, strips and tiles on top of cards */
+  .join-strip {
+    background: var(--raised);
+  }
+  .join-symbol,
+  .progress-track {
+    background: var(--sunken);
+  }
+  .reputation-progress .progress-track {
+    background: rgba(255, 255, 255, 0.19);
+  }
+  .cycle-pill,
+  .amount-tile,
+  .join-stake,
+  .page-notice,
+  .profile-note,
+  .form-reassurance,
+  .field-with-unit select {
+    background: var(--secondary);
+  }
+  .page-notice {
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .group-card,
+  .form-card,
+  .how-step {
+    box-shadow: 0 3px 14px rgba(0, 0, 0, 0.25);
+  }
+  .group-card:hover {
+    border-color: var(--line-strong);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4);
+  }
+  .reputation-card {
+    background: linear-gradient(135deg, #22325a 0%, #1a2440 100%);
+    box-shadow: inset 0 0 0 1px rgba(143, 166, 240, 0.18);
+  }
+  .tier-silver {
+    background: var(--sunken);
+    color: #c9cfd9;
+  }
+  .tier-bronze {
+    background: var(--tint-terra);
+    color: #f0b398;
+  }
+
+  /* Forms */
+  .form-field {
+    color: #c9cfd9;
+  }
+  .form-field input,
+  .form-field select,
+  .join-input,
+  .field-with-unit select {
+    border-color: var(--line-strong);
+  }
+  .form-field input:focus,
+  .form-field select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(143, 166, 240, 0.2);
+  }
+  .form-field input::placeholder,
+  .join-input input::placeholder {
+    color: #7d8696;
+  }
+  .form-field small.field-error,
+  .form-error {
+    color: var(--danger);
+  }
+
+  /* Overlays */
+  .modal-backdrop {
+    background: rgba(3, 5, 9, 0.62);
+  }
+  .contribute-sheet {
+    box-shadow: 0 -12px 50px rgba(0, 0, 0, 0.55);
+  }
+  .skeleton-line {
+    background: linear-gradient(90deg, var(--secondary), var(--sunken), var(--secondary));
+    background-size: 200% 100%;
+  }
+
+  /* Strong text that was a dark grey */
+  .activity-copy strong,
+  .join-avatar-line b,
+  .profile-group-copy strong {
+    color: var(--foreground);
+  }
+
+  /* Secondary text that was a mid grey */
+  .hero-kicker,
+  .trusted-note,
+  .hero-proof,
+  .orbit-center,
+  .orbit-person,
+  .orbit-tag,
+  .cycle-note > span,
+  .note-footer,
+  .landing-bottom,
+  .section-heading p,
+  .form-intro p,
+  .summary-item small,
+  .summary-item strong em,
+  .list-heading p,
+  .group-sub,
+  .card-chevron,
+  .join-copy p,
+  .form-card-head p,
+  .field-with-icon svg,
+  .form-field small,
+  .form-reassurance,
+  .form-terms,
+  .form-footnote,
+  .detail-kicker,
+  .detail-subtitle,
+  .cycle-pill,
+  .recipient-sub,
+  .wheel-legend,
+  .rotation-footer strong small,
+  .usd-equivalent,
+  .contribution-status,
+  .contribution-status > span:last-child,
+  .secured-note,
+  .activity-copy span,
+  .activity-entry time,
+  .verify-toggle,
+  .amount-tile span,
+  .sheet-note,
+  .fine-print,
+  .success-state p,
+  .join-description,
+  .join-summary-header p,
+  .join-summary-stats > div > small,
+  .join-avatar-line,
+  .join-stake,
+  .join-disclaimer,
+  .page-notice,
+  .copy-address,
+  .profile-group-copy small,
+  .profile-group > svg,
+  .profile-note {
+    color: var(--text-soft);
+  }
+  .center-caption {
+    color: #d9b97a;
+  }
+  .active-dot-label,
+  .wallet-live,
+  .tx-step-done {
+    color: var(--green);
+  }
+  .active-dot-label i,
+  .wallet-live i {
+    background: var(--green);
+  }
+}
