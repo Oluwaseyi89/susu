@@ -47,6 +47,52 @@ describe('Groups and members read API (e2e)', () => {
     });
   });
 
+  describe('profiles in circles', () => {
+    it("returns each member's and the creator's display name and avatar URL", async () => {
+      const creator = accountAddress();
+      const other = accountAddress();
+      const circle = aCircle({ initiatorAddress: creator });
+      await repos.circles.upsert(circle);
+      await repos.members.upsert(
+        aMember({ circleAddress: circle.address, walletAddress: creator, position: 0 }),
+      );
+      await repos.members.upsert(
+        aMember({ circleAddress: circle.address, walletAddress: other, position: 1 }),
+      );
+      await repos.users.upsert({
+        walletAddress: creator,
+        displayName: 'Ada',
+        avatarPath: `avatars/${creator}/a.png`,
+      });
+      const ada = {
+        displayName: 'Ada',
+        avatarUrl: `https://storage.test/public/avatars/${creator}/a.png`,
+      };
+      const server = app.getHttpServer();
+
+      const { body: detail } = await request(server)
+        .get(`/v1/groups/${circle.address}`)
+        .expect(200);
+      expect(detail.initiatorProfile).toEqual(ada);
+      expect(detail.members[0].profile).toEqual(ada);
+      expect(detail.members[1].profile).toBeNull();
+
+      const { body: members } = await request(server)
+        .get(`/v1/groups/${circle.address}/members`)
+        .expect(200);
+      expect(members[0].profile).toEqual(ada);
+
+      const { body: list } = await request(server).get('/v1/groups').expect(200);
+      expect(list[0].initiatorProfile).toEqual(ada);
+
+      const { body: wallet } = await request(server).get(`/v1/members/${creator}`).expect(200);
+      expect(wallet.circles[0].membership.profile).toEqual(ada);
+      expect(wallet.createdCircles[0].initiatorProfile).toEqual(ada);
+
+      expect(JSON.stringify([detail, members, list, wallet.circles])).not.toContain('avatarPath');
+    });
+  });
+
   describe('GET /groups/:address/cycles', () => {
     it('returns the cycles oldest first, with ISO dates', async () => {
       const circle = aCircle();
