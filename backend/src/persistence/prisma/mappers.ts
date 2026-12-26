@@ -4,7 +4,7 @@ import type { CircleInvite } from '../../domain/circle-invite.js';
 import type { Contribution } from '../../domain/contribution.js';
 import type { Cycle } from '../../domain/cycle.js';
 import type { Member } from '../../domain/member.js';
-import type { User } from '../../domain/user.js';
+import type { ProfileSummary, User } from '../../domain/user.js';
 import {
   CircleStatus as DbCircleStatus,
   type Prisma,
@@ -29,13 +29,21 @@ const toStatus: Record<DbCircleStatus, CircleStatus> = {
   COMPLETED: 'completed',
 };
 
+/** The user fields joined into member and circle reads. */
+export const profileSummarySelect = { displayName: true, avatarPath: true } as const;
+
+type ProfileSummaryRow = { displayName: string | null; avatarPath: string | null };
+
+const toProfileSummary = (row: ProfileSummaryRow | null): ProfileSummary | null =>
+  row ? { displayName: row.displayName, avatarPath: row.avatarPath } : null;
+
 const fromStatus: Record<CircleStatus, DbCircleStatus> = {
   forming: DbCircleStatus.FORMING,
   active: DbCircleStatus.ACTIVE,
   completed: DbCircleStatus.COMPLETED,
 };
 
-export const toCircle = (row: DbCircle): Circle => ({
+export const toCircle = (row: DbCircle & { initiator?: ProfileSummaryRow | null }): Circle => ({
   address: row.address,
   factoryAddress: row.factoryAddress,
   initiatorAddress: row.initiatorAddress,
@@ -52,6 +60,7 @@ export const toCircle = (row: DbCircle): Circle => ({
   createdAt: row.createdAt,
   firstDue: row.firstDue,
   inviteOnly: row.inviteOnly,
+  ...(row.initiator !== undefined && { initiatorProfile: toProfileSummary(row.initiator) }),
 });
 
 /** Circle fields as Prisma writes them, minus the initiator relation. */
@@ -72,7 +81,7 @@ export const circleData = (circle: Circle) => ({
   inviteOnly: circle.inviteOnly,
 });
 
-export const toMember = (row: DbMember): Member => ({
+export const toMember = (row: DbMember & { user?: ProfileSummaryRow | null }): Member => ({
   circleAddress: row.circleAddress,
   walletAddress: row.walletAddress,
   position: row.position,
@@ -80,6 +89,7 @@ export const toMember = (row: DbMember): Member => ({
   paidOut: row.paidOut,
   missedCount: row.missedCount,
   joinedAt: row.joinedAt,
+  ...(row.user !== undefined && { profile: toProfileSummary(row.user) }),
 });
 
 export const toCycle = (row: DbCycle): Cycle => ({
