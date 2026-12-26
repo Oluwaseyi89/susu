@@ -55,6 +55,9 @@
   color: #535d6b;
   font-size: 11px;
 }
+:global([data-theme='dark']) .notice {
+  color: var(--text-soft);
+}
 
 .success {
   margin: 0;

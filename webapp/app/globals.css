@@ -1,8 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './theme-dark.css';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-theme='dark'] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -42,45 +43,23 @@
   --heading: var(--indigo);
   --paper: #fffefa;
   --radius: 0.875rem;
-}
-
-/* Dark mode: toggled via a `dark` class on <html>, set by the theme toggle
-   and an anti-flash inline script (see layout.tsx), falling back to the
-   system preference when the person hasn't chosen one explicitly. */
-:root.dark,
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --background: #12151d;
-  --foreground: #e7e8ec;
-  --card: #1b1f2a;
-  --primary: #5b739e;
-  --primary-foreground: #ffffff;
-  --secondary: #232836;
-  --muted: #232836;
-  --muted-foreground: #9aa0ae;
-  --border: #2b3040;
-  --terra: #e08a6c;
-  --gold: #e2bb6c;
-  --heading: #e7e8ec;
-  --paper: #1b1f2a;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not(.dark) {
-    color-scheme: dark;
-    --background: #12151d;
-    --foreground: #e7e8ec;
-    --card: #1b1f2a;
-    --primary: #5b739e;
-    --primary-foreground: #ffffff;
-    --secondary: #232836;
-    --muted: #232836;
-    --muted-foreground: #9aa0ae;
-    --border: #2b3040;
-    --terra: #e08a6c;
-    --gold: #e2bb6c;
-    --heading: #e7e8ec;
-    --paper: #1b1f2a;
-  }
+  /* Chrome colours, overridden in theme-dark.css. */
+  --header-bg: rgba(248, 247, 244, 0.97);
+  --header-line: rgba(41, 57, 87, 0.08);
+  --bottom-nav-bg: rgba(255, 254, 250, 0.96);
+  --button-bg: var(--indigo);
+  --button-fg: #ffffff;
+  --button-hover: #37496b;
+  --footer-bg: var(--indigo);
+  --footer-fg: rgba(255, 255, 255, 0.72);
+  --footer-strong: #ffffff;
+  --footer-soft: rgba(255, 255, 255, 0.58);
+  --footer-faint: rgba(255, 255, 255, 0.45);
+  --footer-line: rgba(255, 255, 255, 0.12);
+  --footer-chip-line: rgba(255, 255, 255, 0.16);
+  --footer-chip-fg: rgba(255, 255, 255, 0.8);
+  --footer-chip-hover: rgba(255, 255, 255, 0.08);
+  --footer-chip-hover-line: rgba(255, 255, 255, 0.3);
 }
 
 * {
@@ -124,21 +103,10 @@ button {
   position: sticky;
   z-index: 10;
   top: 0;
-  border-bottom: 1px solid rgba(41, 57, 87, 0.08);
-  background: rgba(248, 247, 244, 0.97);
+  border-bottom: 1px solid var(--header-line);
+  background: var(--header-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-}
-:root.dark .site-header,
-:root[data-theme='dark'] .site-header {
-  border-bottom-color: rgba(231, 232, 236, 0.08);
-  background: rgba(18, 21, 29, 0.9);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not(.dark) .site-header {
-    border-bottom-color: rgba(231, 232, 236, 0.08);
-    background: rgba(18, 21, 29, 0.9);
-  }
 }
 .topbar {
   height: 76px;
@@ -259,8 +227,8 @@ main {
 .site-footer {
   margin-top: 60px;
   padding: 56px 28px 0;
-  background: var(--indigo);
-  color: rgba(255, 255, 255, 0.72);
+  background: var(--footer-bg);
+  color: var(--footer-fg);
 }
 .site-footer .brand {
   font-size: 19px;
@@ -276,11 +244,11 @@ main {
   display: grid;
   grid-template-columns: 1.3fr 0.8fr 0.8fr;
   gap: 28px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid var(--footer-line);
 }
 .footer-col h3 {
   margin: 0 0 14px;
-  color: white;
+  color: var(--footer-strong);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -293,11 +261,11 @@ main {
   font-size: 12.5px;
 }
 .footer-col a {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--footer-fg);
   transition: color 0.2s;
 }
 .footer-col a:hover {
-  color: white;
+  color: var(--footer-strong);
 }
 .footer-brand {
   gap: 16px;
@@ -305,7 +273,7 @@ main {
 .footer-brand p {
   margin: 0;
   max-width: 280px;
-  color: rgba(255, 255, 255, 0.58);
+  color: var(--footer-soft);
   font-size: 12.5px;
   line-height: 1.6;
 }
@@ -319,17 +287,17 @@ main {
   height: 34px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--footer-chip-line);
   border-radius: 9px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--footer-chip-fg);
   transition:
     background 0.2s,
     border-color 0.2s;
 }
 .footer-socials a:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: white;
+  background: var(--footer-chip-hover);
+  border-color: var(--footer-chip-hover-line);
+  color: var(--footer-strong);
 }
 .footer-socials a[aria-disabled] {
   cursor: not-allowed;
@@ -337,8 +305,8 @@ main {
 }
 .footer-socials a[aria-disabled]:hover {
   background: transparent;
-  border-color: rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.8);
+  border-color: var(--footer-chip-line);
+  color: var(--footer-chip-fg);
 }
 .site-footer-bottom {
   max-width: 1240px;
@@ -349,7 +317,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--footer-faint);
   font-size: 11px;
 }
 .footer-disclaimer {
@@ -457,8 +425,8 @@ main {
   gap: 10px;
   border: 0;
   border-radius: 8px;
-  background: var(--indigo);
-  color: white;
+  background: var(--button-bg);
+  color: var(--button-fg);
   font-size: 12px;
   font-weight: 600;
   transition:
@@ -466,7 +434,7 @@ main {
     transform 0.2s;
 }
 .primary-button:hover {
-  background: #37496b;
+  background: var(--button-hover);
   transform: translateY(-1px);
 }
 /* Inline field error under a form input. */
@@ -3208,18 +3176,9 @@ main {
   display: none;
   padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
-  background: rgba(255, 254, 250, 0.96);
+  background: var(--bottom-nav-bg);
   backdrop-filter: blur(10px);
   box-shadow: 0 -8px 24px rgba(35, 45, 68, 0.06);
-}
-:root.dark .bottom-nav,
-:root[data-theme='dark'] .bottom-nav {
-  background: rgba(27, 31, 42, 0.92);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not(.dark) .bottom-nav {
-    background: rgba(27, 31, 42, 0.92);
-  }
 }
 .bottom-nav ul {
   max-width: 520px;

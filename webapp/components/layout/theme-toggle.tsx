@@ -16,15 +16,22 @@ function getSystemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-/** Light/dark toggle. Persists the choice; otherwise follows the system theme. */
+/**
+ * Light/dark toggle. Persists the choice; otherwise follows the system theme.
+ * Either way it keeps <html data-theme> set, which is what the CSS matches.
+ */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
     setTheme(getStoredTheme() ?? getSystemTheme());
     const media = window.matchMedia('(prefers-color-scheme: dark)');
+    // With no saved choice, follow the system theme as it changes.
     const onChange = () => {
-      if (!getStoredTheme()) setTheme(getSystemTheme());
+      if (getStoredTheme()) return;
+      const next = getSystemTheme();
+      setTheme(next);
+      document.documentElement.setAttribute('data-theme', next);
     };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);

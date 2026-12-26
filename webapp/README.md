@@ -368,6 +368,28 @@ Mobile first:
 The current tab is marked with `aria-current="page"`. Items are configured in
 `components/layout/nav-items.ts`.
 
+## Light and dark themes
+
+The header's sun/moon button switches themes and saves the choice in
+`localStorage` (`susu-theme`). With nothing saved, the app follows the system
+setting, including when it changes.
+
+- `<html data-theme="light|dark">` is the only switch the CSS reads. An inline
+  script in `app/layout.tsx` sets it before first paint (saved choice, else the
+  system preference), so there is no flash of the wrong theme, and
+  `components/layout/theme-toggle.tsx` keeps it in step afterwards.
+- Light colours live in `app/globals.css`. The dark theme ("midnight ink with
+  ember accents") lives in `app/theme-dark.css`: it overrides the shared tokens
+  (surfaces, text, accents, header, footer, buttons), then the components whose
+  light colours are literals. Only colours change between themes, never layout.
+- In dark mode the primary button turns coral with dark text, the footer is a
+  shade darker than the page rather than a navy slab, and pastel chips become
+  translucent tints of the same accent.
+- `app/theme-contrast.test.ts` reads both stylesheets and checks the WCAG
+  contrast of every text/surface pair (4.5:1 for text, plus the button, footer,
+  chips and avatar initials), so a colour change that hurts readability fails
+  the tests.
+
 ## End-to-end tests
 
 Playwright runs every spec in three projects:
