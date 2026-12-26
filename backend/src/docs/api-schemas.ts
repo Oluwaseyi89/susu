@@ -33,6 +33,20 @@ export const userSchema = z
   })
   .meta({ id: 'User' });
 
+export const profileSummarySchema = z
+  .object({
+    displayName: z.string().nullable(),
+    avatarUrl: z
+      .url()
+      .nullable()
+      .meta({ description: 'Public URL of the avatar, or null when there is none' }),
+  })
+  .meta({
+    id: 'ProfileSummary',
+    description:
+      'What others see next to a wallet. Display names are self-chosen, neither unique nor verified: show the address too. Null when the wallet has no profile.',
+  });
+
 export const circleSchema = z
   .object({
     address: contractAddress.meta({ description: 'The group contract address (C...)' }),
@@ -59,6 +73,9 @@ export const circleSchema = z
       description:
         'Only invited wallets may join. Membership and amounts are still public on-chain',
     }),
+    initiatorProfile: profileSummarySchema
+      .nullable()
+      .meta({ description: "The creator's display name and avatar" }),
   })
   .meta({ id: 'Circle' });
 
@@ -75,6 +92,9 @@ export const memberSchema = z
     paidOut: z.boolean(),
     missedCount: z.number().int(),
     joinedAt: timestamp,
+    profile: profileSummarySchema
+      .nullable()
+      .meta({ description: "The member's display name and avatar" }),
   })
   .meta({ id: 'Member' });
 
