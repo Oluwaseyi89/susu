@@ -69,8 +69,8 @@ describe('MembersService', () => {
     expect(result.circles).toHaveLength(2);
     expect(result.circles).toEqual(
       expect.arrayContaining([
-        { ...a, membership: inA },
-        { ...b, membership: inB },
+        { ...a, initiatorProfile: null, membership: { ...inA, profile: null } },
+        { ...b, initiatorProfile: null, membership: { ...inB, profile: null } },
       ]),
     );
   });
@@ -88,7 +88,23 @@ describe('MembersService', () => {
     await repos.circles.upsert(older);
     await repos.circles.upsert(newer);
 
-    expect((await service.getWallet(wallet)).createdCircles).toEqual([newer, older]);
+    expect((await service.getWallet(wallet)).createdCircles).toEqual(
+      [newer, older].map((circle) => ({ ...circle, initiatorProfile: null })),
+    );
+  });
+
+  it("shows the wallet's own profile summary on its memberships and created circles", async () => {
+    const wallet = accountAddress();
+    const circle = aCircle({ initiatorAddress: wallet });
+    await repos.circles.upsert(circle);
+    await repos.members.upsert(aMember({ circleAddress: circle.address, walletAddress: wallet }));
+    await repos.users.upsert({ walletAddress: wallet, displayName: 'Ada' });
+
+    const result = await service.getWallet(wallet);
+    const ada = { displayName: 'Ada', avatarUrl: null };
+    expect(result.circles[0].membership.profile).toEqual(ada);
+    expect(result.circles[0].initiatorProfile).toEqual(ada);
+    expect(result.createdCircles[0].initiatorProfile).toEqual(ada);
   });
 
   it("includes the wallet's profile when it has one", async () => {
