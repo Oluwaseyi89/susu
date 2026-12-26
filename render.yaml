@@ -44,10 +44,12 @@ services:
         sync: false
       - key: STELLAR_NETWORK_PASSPHRASE
         value: Test SDF Network ; September 2015
-      # The webapp's domain, e.g. susu.vercel.app.
+      # The webapp's host, e.g. susu-cycle.vercel.app. A bare host: no https://,
+      # path or trailing slash (the service won't start otherwise).
       - key: AUTH_HOME_DOMAIN
         sync: false
-      # This service's domain, e.g. susu-backend.onrender.com.
+      # The host the browser sends sign-in requests to. The webapp proxies /api
+      # here, so it's the webapp's host too, e.g. susu-cycle.vercel.app.
       - key: AUTH_WEB_AUTH_DOMAIN
         sync: false
       # Render generates a random value once, when the service is created.
