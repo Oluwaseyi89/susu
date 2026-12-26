@@ -1,6 +1,6 @@
 import type { ChainEvent } from '@/lib/domain/types';
 import { formatAmount, formatDateTime } from '@/lib/format';
-import { shortAddress } from '@/lib/stellar/address';
+import { personLabel, type ProfileLookup } from '@/lib/people';
 
 /**
  * Turns contract events (see contracts/susu-group/src/events.rs) into feed
@@ -76,17 +76,19 @@ export interface DescribeOptions {
   symbol: string;
   /** The viewer's wallet, shown as "You". */
   viewer?: string | null;
+  /** Names for wallets, from data already loaded (e.g. the circle's members). */
+  profiles?: ProfileLookup;
 }
 
-/** "You", or the shortened address. */
-export function who(address: string, viewer?: string | null): string {
-  return viewer && address === viewer ? 'You' : shortAddress(address);
+/** "You", a display name with the short address ("Ada · GAOJ…SKQB"), or the short address. */
+export function who(address: string, viewer?: string | null, profiles?: ProfileLookup): string {
+  return personLabel(address, profiles?.get(address), viewer);
 }
 
 export function describeEvent(event: ChainEvent, options: DescribeOptions): ActivityEntry {
-  const { symbol, viewer } = options;
+  const { symbol, viewer, profiles } = options;
   const money = (value: unknown) => formatAmount(amount(value), symbol);
-  const person = (value: unknown) => who(text(value), viewer);
+  const person = (value: unknown) => who(text(value), viewer, profiles);
   const base = {
     id: `${event.txHash}:${event.eventIndex}:${event.ledger}`,
     circleAddress: event.circleAddress,
