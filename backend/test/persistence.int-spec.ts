@@ -53,7 +53,10 @@ describe('Prisma repositories (integration)', () => {
     });
     const repo = new PrismaCircleRepository(prisma);
 
-    expect(await repo.findByAddress(circle.address)).toEqual(circle);
+    expect(await repo.findByAddress(circle.address)).toEqual({
+      ...circle,
+      initiatorProfile: { displayName: null, avatarPath: null },
+    });
     expect(
       await new PrismaUserRepository(prisma).findByWallet(circle.initiatorAddress),
     ).not.toBeNull();
@@ -73,11 +76,40 @@ describe('Prisma repositories (integration)', () => {
 
     await repo.upsert(second);
     await repo.upsert(first);
-    expect(await repo.listByCircle(circle.address)).toEqual([first, second]);
-    expect(await repo.listByWallet(first.walletAddress)).toEqual([first]);
+    const noProfile = { profile: { displayName: null, avatarPath: null } };
+    expect(await repo.listByCircle(circle.address)).toEqual([
+      { ...first, ...noProfile },
+      { ...second, ...noProfile },
+    ]);
+    expect(await repo.listByWallet(first.walletAddress)).toEqual([{ ...first, ...noProfile }]);
 
     await repo.remove(circle.address, second.walletAddress);
-    expect(await repo.listByCircle(circle.address)).toEqual([first]);
+    expect(await repo.listByCircle(circle.address)).toEqual([{ ...first, ...noProfile }]);
+  });
+
+  it("members and circles: reads join the wallet's profile through the foreign key", async () => {
+    const circle = await seedCircle();
+    const member = aMember({
+      circleAddress: circle.address,
+      walletAddress: circle.initiatorAddress,
+    });
+    const members = new PrismaMemberRepository(prisma);
+    await members.upsert(member);
+    await new PrismaUserRepository(prisma).upsert({
+      walletAddress: circle.initiatorAddress,
+      displayName: 'Ada',
+      avatarPath: 'avatars/a.png',
+    });
+    const ada = { displayName: 'Ada', avatarPath: 'avatars/a.png' };
+
+    expect((await members.listByCircle(circle.address))[0].profile).toEqual(ada);
+    expect((await members.listByWallet(member.walletAddress))[0].profile).toEqual(ada);
+    const circles = new PrismaCircleRepository(prisma);
+    expect((await circles.findByAddress(circle.address))?.initiatorProfile).toEqual(ada);
+    expect((await circles.listByInitiator(circle.initiatorAddress))[0].initiatorProfile).toEqual(
+      ada,
+    );
+    expect((await circles.listByAddresses([circle.address]))[0].initiatorProfile).toEqual(ada);
   });
 
   it('cycles and contributions: upsert and idempotent record', async () => {
@@ -190,7 +222,10 @@ describe('Prisma repositories (integration)', () => {
     });
     const repo = new PrismaCircleRepository(prisma);
 
-    expect(await repo.findByAddress(circle.address)).toEqual(circle);
+    expect(await repo.findByAddress(circle.address)).toEqual({
+      ...circle,
+      initiatorProfile: { displayName: null, avatarPath: null },
+    });
     const listed = await repo.list({ limit: 100, offset: 0 });
     expect(listed.some((c) => c.address === circle.address)).toBe(false);
     expect(await repo.listAddresses()).toContain(circle.address);

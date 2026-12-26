@@ -65,6 +65,24 @@ describe('describeEvent', () => {
     expect(describeIt(event('group_completed', [], {})).kind).toBe('completed');
   });
 
+  it('names members by their display name, keeping the address, when profiles are known', () => {
+    const profiles = new Map([[KOFI, { displayName: 'Kofi', avatarUrl: null }]]);
+    const entry = describeEvent(event('member_joined', [KOFI], { position: 1, stake: '1' }), {
+      symbol: 'XLM',
+      viewer: YOU,
+      profiles,
+    });
+    expect(entry.title).toBe('Kofi · GDCC…XSSJ joined');
+    // The viewer stays "You".
+    expect(
+      describeEvent(event('contribution_made', [YOU], { cycle: 1, amount: '1' }), {
+        symbol: 'XLM',
+        viewer: YOU,
+        profiles: new Map([[YOU, { displayName: 'Me', avatarUrl: null }]]),
+      }).title,
+    ).toBe('You contributed');
+  });
+
   it('falls back gracefully for unknown or malformed events', () => {
     expect(describeIt(event('something_new', 'x' as unknown as unknown[], null))).toMatchObject({
       kind: 'other',

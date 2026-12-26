@@ -19,6 +19,19 @@ const optionalString = z
 const envBoolean = z.stringbool();
 
 /**
+ * A bare host (optionally with a port) for the sign-in challenge, e.g.
+ * susu-cycle.vercel.app. Wallets compare it with the site, so a URL with a
+ * scheme, path or trailing slash is a misconfiguration.
+ */
+const authDomain = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/i,
+    'must be a bare domain such as susu-cycle.vercel.app: no https://, path or trailing slash',
+  );
+
+/**
  * Every environment variable the backend reads, validated at startup.
  * The app refuses to start, naming each bad variable, if this fails.
  */
@@ -52,10 +65,17 @@ export const envSchema = z.object({
     ),
   /** Network the challenge is built for. Defaults to testnet. */
   STELLAR_NETWORK_PASSPHRASE: z.string().min(1).default(Networks.TESTNET),
-  /** Domain named in the challenge (`<home domain> auth`), e.g. susu.app. */
-  AUTH_HOME_DOMAIN: z.string().min(1).default('localhost'),
-  /** Domain of the service issuing challenges. Usually the backend's host. */
-  AUTH_WEB_AUTH_DOMAIN: z.string().min(1).default('localhost'),
+  /**
+   * Domain named in the challenge (`<home domain> auth`): the site users sign
+   * in on, e.g. susu-cycle.vercel.app. A bare host, never a URL.
+   */
+  AUTH_HOME_DOMAIN: authDomain.default('localhost'),
+  /**
+   * The `web_auth_domain` in the challenge: the host the browser sends the
+   * sign-in request to. Behind the webapp's /api proxy that is the webapp's
+   * host (e.g. susu-cycle.vercel.app), not the backend's. A bare host, never a URL.
+   */
+  AUTH_WEB_AUTH_DOMAIN: authDomain.default('localhost'),
   /** How long a challenge can be signed and submitted, in seconds. */
   AUTH_CHALLENGE_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
 

@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { Circle } from '../../domain/circle.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CircleRepository, type ListCirclesParams } from '../../repositories/circle.repository.js';
-import { circleData, connectUser, toCircle } from './mappers.js';
+import { circleData, connectUser, profileSummarySelect, toCircle } from './mappers.js';
+
+/** Joins the initiator's profile through circles.initiator_address → users. */
+const withInitiator = { initiator: { select: profileSummarySelect } } as const;
 
 @Injectable()
 export class PrismaCircleRepository extends CircleRepository {
@@ -11,7 +14,10 @@ export class PrismaCircleRepository extends CircleRepository {
   }
 
   async findByAddress(address: string) {
-    const row = await this.prisma.db.circle.findUnique({ where: { address } });
+    const row = await this.prisma.db.circle.findUnique({
+      where: { address },
+      include: withInitiator,
+    });
     return row ? toCircle(row) : null;
   }
 
@@ -21,6 +27,7 @@ export class PrismaCircleRepository extends CircleRepository {
       orderBy: { createdAt: 'desc' },
       take: limit,
       skip: offset,
+      include: withInitiator,
     });
     return rows.map(toCircle);
   }
@@ -45,13 +52,17 @@ export class PrismaCircleRepository extends CircleRepository {
     const rows = await this.prisma.db.circle.findMany({
       where: { initiatorAddress: walletAddress },
       orderBy: { createdAt: 'desc' },
+      include: withInitiator,
     });
     return rows.map(toCircle);
   }
 
   async listByAddresses(addresses: string[]) {
     if (addresses.length === 0) return [];
-    const rows = await this.prisma.db.circle.findMany({ where: { address: { in: addresses } } });
+    const rows = await this.prisma.db.circle.findMany({
+      where: { address: { in: addresses } },
+      include: withInitiator,
+    });
     return rows.map(toCircle);
   }
 

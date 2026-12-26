@@ -79,6 +79,32 @@ describe('envSchema', () => {
       );
     });
 
+    it.each(['AUTH_HOME_DOMAIN', 'AUTH_WEB_AUTH_DOMAIN'] as const)(
+      'accepts a bare host for %s',
+      (key) => {
+        for (const host of ['susu-cycle.vercel.app', 'localhost', 'localhost:3000']) {
+          expect(envSchema.parse({ ...valid, [key]: host })[key]).toBe(host);
+        }
+      },
+    );
+
+    it.each(['AUTH_HOME_DOMAIN', 'AUTH_WEB_AUTH_DOMAIN'] as const)(
+      'rejects a URL, path or slash in %s with a clear message',
+      (key) => {
+        for (const bad of [
+          'https://susu-service.onrender.com',
+          'http://localhost',
+          'susu-cycle.vercel.app/',
+          'susu-cycle.vercel.app/api',
+          'susu cycle.app',
+        ]) {
+          const result = envSchema.safeParse({ ...valid, [key]: bad });
+          expect(result.success).toBe(false);
+          expect(JSON.stringify(result.error?.issues)).toContain('bare domain');
+        }
+      },
+    );
+
     it('rejects a JWT_SECRET shorter than 32 characters', () => {
       expect(envSchema.safeParse({ ...valid, JWT_SECRET: 'short' }).success).toBe(false);
     });

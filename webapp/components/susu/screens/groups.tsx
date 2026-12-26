@@ -132,6 +132,7 @@ export function GroupsScreen() {
                   <GroupCard
                     key={circle.address}
                     circle={circle}
+                    viewer={viewer.address}
                     badge={isYourTurn(circle) ? 'Your turn' : undefined}
                   />
                 ))}
@@ -155,7 +156,7 @@ export function GroupsScreen() {
         {open.length > 0 && (
           <div className="group-grid">
             {open.map((circle) => (
-              <GroupCard key={circle.address} circle={circle} />
+              <GroupCard key={circle.address} circle={circle} viewer={viewer.address} />
             ))}
           </div>
         )}

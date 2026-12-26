@@ -96,6 +96,15 @@ describe('API docs (e2e)', () => {
     expect(activityParams).toEqual(expect.arrayContaining(['address', 'limit', 'before']));
   });
 
+  it("documents members' and creators' profile summaries", () => {
+    const schemas = doc.components?.schemas ?? {};
+    expect(Object.keys(schemas)).toContain('ProfileSummary');
+    expect(JSON.stringify(schemas.ProfileSummary)).toContain('avatarUrl');
+    expect(JSON.stringify(schemas.ProfileSummary)).not.toContain('avatarPath');
+    expect(JSON.stringify(schemas.Member)).toContain('ProfileSummary');
+    expect(JSON.stringify(schemas.Circle)).toContain('initiatorProfile');
+  });
+
   it('serves the UI at /docs and the JSON at /docs/json', async () => {
     const docsApp = await createTestApp({}, setupApiDocs);
     const server = docsApp.app.getHttpServer();

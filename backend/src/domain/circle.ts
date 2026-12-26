@@ -1,3 +1,5 @@
+import type { ProfileSummary } from './user.js';
+
 /** Where a circle is in its life, mirroring the group contract's GroupStatus. */
 export type CircleStatus = 'forming' | 'active' | 'completed';
 
@@ -25,4 +27,9 @@ export interface Circle {
   firstDue: Date | null;
   /** Only invited wallets may join. Membership and amounts stay public on-chain. */
   inviteOnly: boolean;
+  /**
+   * The initiator's profile, joined in on reads (null when the wallet has no
+   * user row). Ignored on writes.
+   */
+  initiatorProfile?: ProfileSummary | null;
 }

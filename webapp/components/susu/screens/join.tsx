@@ -24,6 +24,7 @@ import {
 } from '@/lib/circles/view';
 import { waitForTransaction } from '@/lib/contracts/wait-for-indexer';
 import { formatCadence, formatDateTime, formatDuration } from '@/lib/format';
+import { memberPerson, profilesOf } from '@/lib/people';
 import { isContractAddress } from '@/lib/stellar/address';
 
 /** The invite page. An invalid address in the URL is caught before any API call. */
@@ -93,7 +94,8 @@ function JoinGroup({ id }: { id: string }) {
             <div>
               <h2>{circleTitle(group)}</h2>
               <p>
-                {circleSubtitle(group)} · created by {who(group.initiatorAddress, viewer.address)}
+                {circleSubtitle(group)} · created by{' '}
+                {who(group.initiatorAddress, viewer.address, profilesOf(group))}
               </p>
             </div>
             <span className={`status-pill status-${group.status}`} title={statusDetail(group)}>
@@ -122,10 +124,7 @@ function JoinGroup({ id }: { id: string }) {
             </div>
           </div>
           <div className="join-avatar-line">
-            <AvatarStack
-              addresses={rotation(group).map((m) => m.walletAddress)}
-              count={group.memberCount}
-            />
+            <AvatarStack people={rotation(group).map(memberPerson)} count={group.memberCount} />
             <span>
               {group.status === 'forming' && spots > 0 ? (
                 <>

@@ -19,6 +19,15 @@ for the project overview.
   missed payments, contributions, payouts, circles joined and completed), its
   group contract IDs, and lets the signed-in wallet edit its display name and
   avatar. See [Profile and activity](#profile-and-activity).
+- Names and avatars show wherever a member or creator appears: the members
+  list, the rotation ring, this cycle's recipient, avatar stacks, the creator
+  line on circle cards and in the circle's activity feed. They come with the
+  circle data (each member's `profile` and the circle's `initiatorProfile`),
+  so there is no request per member. A set display name replaces the short
+  address, which stays beside it (names are self-chosen, neither unique nor
+  verified); the viewer is always "You". Without an avatar image, or if it
+  fails to load, the avatar is two characters of the address in a colour
+  picked from it (`lib/people.ts`, `Avatar` in `components/susu/shared.tsx`).
 - Wallet connection (Freighter and LOBSTR, via `@creit.tech/stellar-wallets-kit`)
   is wired up. Freighter is the kit's `VarialModule` (Freighter was renamed
   Varial; the kit's `modules/freighter` is an alias for it). On a desktop
@@ -134,6 +143,7 @@ app/ (routes)
 | `lib/validation/`       | `rules.ts`: every input rule (addresses, amount, cycle, members, first due date, invites, pagination), mirroring the contracts and the backend                                                                                                                                                                               |
 | `lib/stellar/`          | Address validation and shortening, the asset list per network, explorer links                                                                                                                                                                                                                                                |
 | `lib/profile/`          | `rules.ts`: display name and avatar rules, mirroring the backend                                                                                                                                                                                                                                                             |
+| `lib/people.ts`         | How to name a wallet: "You", display name with short address, or short address                                                                                                                                                                                                                                               |
 | `lib/activity.ts`       | Turns contract events into feed entries                                                                                                                                                                                                                                                                                      |
 | `lib/`                  | Formatting helpers and sample data                                                                                                                                                                                                                                                                                           |
 | `test/`                 | Test helpers: `renderWithServices`, `test/fixtures/circles.ts` (in-memory circles, a fake contract service that records calls, a silent live stream), and `test/fixtures/session.ts` (a fake backend and wallet signer for sign-in), and `test/fixtures/profile.ts` (wallet overview, events, fake services and HTTP client) |

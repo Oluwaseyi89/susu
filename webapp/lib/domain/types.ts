@@ -8,6 +8,17 @@
 /** Where a circle is in its life, as in the group contract's `GroupStatus`. */
 export type CircleStatus = 'forming' | 'active' | 'completed';
 
+/**
+ * What others see next to a wallet in a circle (`profile` on members,
+ * `initiatorProfile` on circles). Display names are self-chosen, neither
+ * unique nor verified, so the UI always shows the address too.
+ */
+export interface ProfileSummary {
+  displayName: string | null;
+  /** Public URL of the avatar image, or null. */
+  avatarUrl: string | null;
+}
+
 /** One savings circle: a susu-group contract deployed by the factory. */
 export interface Circle {
   /** The group contract address (C...). */
@@ -35,6 +46,8 @@ export interface Circle {
   inviteOnly: boolean;
   createdLedger: number;
   createdAt: string;
+  /** The creator's name and avatar. Null (or absent, from older backends) when unknown. */
+  initiatorProfile?: ProfileSummary | null;
 }
 
 /** A member's standing in one circle, as in the contract's `MemberState`. */
@@ -50,6 +63,8 @@ export interface Member {
   /** Cycles the member failed to pay for (each covered from their stake). */
   missedCount: number;
   joinedAt: string;
+  /** The member's name and avatar. Null (or absent, from older backends) when unknown. */
+  profile?: ProfileSummary | null;
 }
 
 /** One cycle of the rotation, as in the contract's `CycleState`. */

@@ -7,12 +7,13 @@ import { AppShell } from '@/components/layout/app-shell';
 import { useServices } from '@/components/providers/services-provider';
 import { ActivityFeed } from '@/components/susu/activity-feed';
 import {
+  Avatar,
+  AvatarContent,
   BackLink,
   CopyAddress,
   MembersList,
   PageNotice,
   TxSheet,
-  avatarFor,
   deadlineLabel,
 } from '@/components/susu/shared';
 import { EmptyState, ErrorState, InvalidCircleState, LoadingState } from '@/components/susu/states';
@@ -36,6 +37,7 @@ import {
 import type { GroupDetail, Invite } from '@/lib/domain/types';
 import { waitForTransaction } from '@/lib/contracts/wait-for-indexer';
 import { formatCadence, formatDate, formatDateTime } from '@/lib/format';
+import { personLabel, personName, profilesOf } from '@/lib/people';
 import { isContractAddress, shortAddress } from '@/lib/stellar/address';
 import { MAX_INVITES_PER_CALL, parseInviteList } from '@/lib/validation/rules';
 import type { TransactionResult, TxOptions } from '@/services/contracts/susu-contract-service';
@@ -117,6 +119,10 @@ function GroupDetail({ id }: { id: string }) {
   const contribution = contributionLabel(group);
   const recipient = nextRecipient(group);
   const members = rotation(group);
+  const profiles = profilesOf(group);
+  const recipientName = recipient
+    ? personName(recipient, profiles.get(recipient), viewer.address)
+    : null;
 
   const txFor = (action: Exclude<ActionName, 'invite'>): PendingTx => {
     switch (action) {
@@ -147,7 +153,7 @@ function GroupDetail({ id }: { id: string }) {
         return {
           title: `Pay cycle ${cycle?.number ?? ''}`,
           amount: contribution,
-          note: `Held by the contract until the cycle settles, then paid to ${recipient ? who(recipient, viewer.address) : 'this cycle’s recipient'}.`,
+          note: `Held by the contract until the cycle settles, then paid to ${recipient ? who(recipient, viewer.address, profiles) : 'this cycle’s recipient'}.`,
           confirmLabel: 'Confirm contribution',
           run: (options) => contracts.contribute(group.address, options),
         };
@@ -191,8 +197,9 @@ function GroupDetail({ id }: { id: string }) {
             </div>
             <h1>{circleTitle(group)}</h1>
             <p className="detail-subtitle">
-              Stake {contribution} each · created by {who(group.initiatorAddress, viewer.address)}{' '}
-              on {formatDate(group.createdAt)}
+              Stake {contribution} each · created by{' '}
+              {who(group.initiatorAddress, viewer.address, profiles)} on{' '}
+              {formatDate(group.createdAt)}
             </p>
             <CopyAddress address={group.address} label="Copy circle address" />
           </div>
@@ -238,10 +245,17 @@ function GroupDetail({ id }: { id: string }) {
                 {recipient ? (
                   <>
                     <div className="recipient-avatar">
-                      {avatarFor(recipient).initials}
+                      <AvatarContent address={recipient} profile={profiles.get(recipient)} />
                       <i />
                     </div>
-                    <strong>{who(recipient, viewer.address)}</strong>
+                    <strong title={personLabel(recipient, profiles.get(recipient), viewer.address)}>
+                      {recipientName?.name}
+                    </strong>
+                    {recipientName?.address && (
+                      <span className="recipient-sub recipient-address">
+                        {recipientName.address}
+                      </span>
+                    )}
                     <span className="recipient-sub">
                       {group.status === 'active' ? 'receives the pot' : 'is paid in cycle 1'}
                     </span>
@@ -255,15 +269,19 @@ function GroupDetail({ id }: { id: string }) {
                 const rad = (angle * Math.PI) / 180;
                 const x = 50 + 42 * Math.cos(rad);
                 const y = 50 + 42 * Math.sin(rad);
-                const { initials, color } = avatarFor(member.walletAddress);
+                const label = personName(member.walletAddress, member.profile, viewer.address);
                 return (
                   <div
                     key={member.walletAddress}
                     className={`wheel-member ${member.walletAddress === recipient ? 'is-recipient' : ''}`}
                     style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * -0.65}s` }}
                   >
-                    <span className={`avatar ${color}`}>{initials}</span>
-                    <small>{who(member.walletAddress, viewer.address)}</small>
+                    <Avatar address={member.walletAddress} profile={member.profile} />
+                    <small
+                      title={personLabel(member.walletAddress, member.profile, viewer.address)}
+                    >
+                      {label.name}
+                    </small>
                   </div>
                 );
               })}
@@ -424,7 +442,9 @@ function GroupDetail({ id }: { id: string }) {
             <EmptyState message="No activity yet." />
           ) : activity.status === 'success' ? (
             <ActivityFeed
-              entries={events.map((e) => describeEvent(e, { symbol, viewer: viewer.address }))}
+              entries={events.map((e) =>
+                describeEvent(e, { symbol, viewer: viewer.address, profiles }),
+              )}
             />
           ) : activity.status === 'error' ? (
             <ErrorState message="We couldn't load activity." />

@@ -13,8 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { who } from '@/lib/activity';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { currentCycle } from '@/lib/circles/rules';
 import {
   circleColor,
@@ -28,8 +27,9 @@ import {
   statusLabel,
   tokenSymbol,
 } from '@/lib/circles/view';
-import type { Circle, GroupDetail, Member } from '@/lib/domain/types';
+import type { Circle, GroupDetail, Member, ProfileSummary } from '@/lib/domain/types';
 import { formatAmount } from '@/lib/format';
+import { creatorPerson, personName, type Person } from '@/lib/people';
 import { shortAddress } from '@/lib/stellar/address';
 import { transactionUrl } from '@/lib/stellar/explorer';
 import type {
@@ -66,24 +66,67 @@ export function avatarFor(address: string): { initials: string; color: string } 
   return { initials: address.slice(1, 3), color: AVATAR_COLORS[hash % AVATAR_COLORS.length] };
 }
 
-export function Avatar({ address }: { address: string }) {
-  const { initials, color } = avatarFor(address);
-  return <span className={`avatar ${color}`}>{initials}</span>;
+/**
+ * The wallet's avatar image when it has one, else its initials. Falls back to
+ * the initials if the image fails to load. Use inside an avatar-shaped box.
+ */
+export function AvatarContent({
+  address,
+  profile,
+}: {
+  address: string;
+  profile?: ProfileSummary | null;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = profile?.avatarUrl;
+  if (url && failedUrl !== url) {
+    return (
+      // A plain <img>: the image is a user's upload on Supabase Storage, and
+      // next/image would need that host allow-listed in next.config.
+      <img
+        className="avatar-image"
+        src={url}
+        alt={personName(address, profile).name}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedUrl(url)}
+      />
+    );
+  }
+  return <>{avatarFor(address).initials}</>;
+}
+
+/** A wallet's avatar: its image, or two characters of its address in a colour picked from it. */
+export function Avatar({
+  address,
+  profile,
+  style,
+}: {
+  address: string;
+  profile?: ProfileSummary | null;
+  style?: CSSProperties;
+}) {
+  const { color } = avatarFor(address);
+  return (
+    <span className={`avatar ${color}`} style={style}>
+      <AvatarContent address={address} profile={profile} />
+    </span>
+  );
 }
 
 /** Up to five member avatars, then "+N". */
-export function AvatarStack({ addresses, count }: { addresses: string[]; count?: number }) {
-  const total = count ?? addresses.length;
+export function AvatarStack({ people, count }: { people: Person[]; count?: number }) {
+  const total = count ?? people.length;
   return (
     <div className="avatar-stack" aria-label={`${total} circle members`}>
-      {addresses.slice(0, 5).map((address, i) => {
-        const { initials, color } = avatarFor(address);
-        return (
-          <span key={address} className={`avatar ${color}`} style={{ zIndex: 8 - i }}>
-            {initials}
-          </span>
-        );
-      })}
+      {people.slice(0, 5).map((person, i) => (
+        <Avatar
+          key={person.walletAddress}
+          address={person.walletAddress}
+          profile={person.profile}
+          style={{ zIndex: 8 - i }}
+        />
+      ))}
       {total > 5 && <span className="avatar avatar-more">+{total - 5}</span>}
     </div>
   );
@@ -109,12 +152,17 @@ export function GroupCard({
   circle,
   members,
   badge,
+  viewer,
 }: {
   circle: Circle;
-  /** Member addresses, when known, for the avatar row. */
-  members?: string[];
+  /** Members, when known, for the avatar row. */
+  members?: Person[];
   badge?: string;
+  /** The viewer's wallet, so their own circles say "by You". */
+  viewer?: string | null;
 }) {
+  const creator = creatorPerson(circle);
+  const createdBy = personName(creator.walletAddress, creator.profile, viewer);
   return (
     <Link href={`/groups/${circle.address}`} className="group-card">
       <div className="group-card-top">
@@ -138,7 +186,14 @@ export function GroupCard({
           </>
         )}
       </p>
-      <AvatarStack addresses={members ?? []} count={circle.memberCount} />
+      <p className="group-sub group-creator">
+        <Avatar address={creator.walletAddress} profile={creator.profile} />
+        <span>
+          by <strong>{createdBy.name}</strong>
+          {createdBy.address && <small> · {createdBy.address}</small>}
+        </span>
+      </p>
+      <AvatarStack people={members ?? []} count={circle.memberCount} />
       <div className="group-card-bottom">
         <div>
           <span className="eyebrow">Pot per cycle</span>
@@ -416,6 +471,12 @@ function memberStatus(circle: GroupDetail, member: Member): string {
   return 'Waiting';
 }
 
+/** The short address under a named member ("GAOJ…SKQB · "), since names aren't unique. */
+function memberAddressNote(member: Member, viewer: string | null): string {
+  const { address } = personName(member.walletAddress, member.profile, viewer);
+  return address ? `${address} · ` : '';
+}
+
 /** Members in payout order (sign-up order), with stake and missed payments. */
 export function MembersList({ circle, viewer }: { circle: GroupDetail; viewer: string | null }) {
   const symbol = tokenSymbol(circle);
@@ -424,13 +485,14 @@ export function MembersList({ circle, viewer }: { circle: GroupDetail; viewer: s
       {rotation(circle).map((member) => (
         <li key={member.walletAddress} className="member-row">
           <span className="member-position">{member.position + 1}</span>
-          <Avatar address={member.walletAddress} />
+          <Avatar address={member.walletAddress} profile={member.profile} />
           <span className="member-copy">
             <strong>
-              {who(member.walletAddress, viewer)}
+              {personName(member.walletAddress, member.profile, viewer).name}
               {member.walletAddress === circle.initiatorAddress && <small> · creator</small>}
             </strong>
             <small>
+              {memberAddressNote(member, viewer)}
               Stake {formatAmount(member.stake, symbol)}
               {member.missedCount > 0 &&
                 ` · missed ${member.missedCount} ${member.missedCount === 1 ? 'payment' : 'payments'}`}
