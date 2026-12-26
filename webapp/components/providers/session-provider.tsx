@@ -12,11 +12,32 @@ import {
 import { useWallet } from '@/components/providers/wallet-provider';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { createHttpClient } from '@/lib/api/http-client';
-import type { SessionStatus } from '@/lib/domain/session';
+import type { SessionStatus, SignInStep } from '@/lib/domain/session';
 import type { UserProfile } from '@/lib/domain/types';
 import { ApiAuthService, type AuthService } from '@/services/auth/auth-service';
 import { signInErrorMessage, signInWithWallet } from '@/services/auth/sign-in';
+import {
+  confirmWalletAddress,
+  getWalletAppLink,
+  type WalletAppLink,
+} from '@/services/wallet/wallet-service';
 import { kitWalletSigner, type WalletSigner } from '@/services/wallet/wallet-signer';
+
+/** Wallet checks sign-in makes before asking for a signature. Injected for tests. */
+export interface SignInWallet {
+  /**
+   * The account the connected wallet will really sign with (it may have
+   * switched), or null when it must be connected again.
+   */
+  confirmAddress(remembered: string): Promise<string | null>;
+  /** The phone wallet app to open for approval, when connected over WalletConnect. */
+  appLink(address: string): Promise<WalletAppLink | null>;
+}
+
+const kitSignInWallet: SignInWallet = {
+  confirmAddress: (remembered) => confirmWalletAddress(remembered),
+  appLink: (address) => getWalletAppLink(address),
+};
 
 export interface SessionState {
   status: SessionStatus;
@@ -25,6 +46,13 @@ export interface SessionState {
   profile: UserProfile | null;
   /** True while a sign-in is in progress (picker, signature, verification). */
   isSigningIn: boolean;
+  /** Which part of the sign-in is in progress, or null when none is. */
+  signInStep: SignInStep | null;
+  /**
+   * While a phone wallet (WalletConnect) is asked to sign: which app, and a
+   * link that opens it. Null otherwise.
+   */
+  walletApp: WalletAppLink | null;
   /** Why the last sign-in or sign-out failed; cleared on the next try. */
   error: string | null;
   /**
@@ -37,6 +65,8 @@ export interface SessionState {
   signOut: () => Promise<void>;
   /** Re-reads who the session cookie belongs to. */
   refresh: () => Promise<void>;
+  /** Forgets the last sign-in error. */
+  clearError: () => void;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -47,6 +77,8 @@ export interface SessionProviderProps {
   auth?: AuthService;
   /** Injected for tests. Defaults to the connected wallet, via the wallet kit. */
   signer?: WalletSigner;
+  /** Injected for tests. Defaults to the wallet kit. */
+  wallet?: SignInWallet;
 }
 
 /**
@@ -58,6 +90,7 @@ export function SessionProvider({
   children,
   auth,
   signer = kitWalletSigner,
+  wallet: walletChecks = kitSignInWallet,
 }: SessionProviderProps) {
   const wallet = useWallet();
   const authService = useMemo(
@@ -67,7 +100,9 @@ export function SessionProvider({
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [signInStep, setSignInStep] = useState<SignInStep | null>(null);
+  const [walletApp, setWalletApp] = useState<WalletAppLink | null>(null);
+  const isSigningIn = signInStep !== null;
   const [error, setError] = useState<string | null>(null);
 
   const apply = useCallback(
@@ -95,19 +130,39 @@ export function SessionProvider({
   const { address: connectedAddress, connect, disconnect } = wallet;
 
   const signIn = useCallback(async () => {
-    setIsSigningIn(true);
+    setSignInStep('connecting');
     setError(null);
     try {
-      const address = connectedAddress ?? (await connect());
+      // Ask the wallet which account it will sign with, rather than trusting
+      // the one remembered from last time: the user may have switched
+      // accounts, or the WalletConnect session may have ended.
+      let address = connectedAddress ? await walletChecks.confirmAddress(connectedAddress) : null;
+      address ??= await connect();
       if (!address) return; // Picker closed, or connecting failed (the wallet reports why).
-      const signedIn = await signInWithWallet(address, { auth: authService, signer });
+      const account = address;
+      const signedIn = await signInWithWallet(account, {
+        auth: authService,
+        signer,
+        onStep: (step) => {
+          setSignInStep(step);
+          if (step === 'signing') {
+            void walletChecks
+              .appLink(account)
+              .then(setWalletApp)
+              .catch(() => setWalletApp(null));
+          } else {
+            setWalletApp(null);
+          }
+        },
+      });
       apply({ walletAddress: signedIn.walletAddress, profile: signedIn.profile });
     } catch (err) {
       setError(signInErrorMessage(err));
     } finally {
-      setIsSigningIn(false);
+      setSignInStep(null);
+      setWalletApp(null);
     }
-  }, [apply, authService, connect, connectedAddress, signer]);
+  }, [apply, authService, connect, connectedAddress, signer, walletChecks]);
 
   const signOut = useCallback(async () => {
     setError(null);
@@ -120,9 +175,35 @@ export function SessionProvider({
     }
   }, [apply, authService, disconnect]);
 
+  const clearError = useCallback(() => setError(null), []);
+
   const value = useMemo<SessionState>(
-    () => ({ status, walletAddress, profile, isSigningIn, error, signIn, signOut, refresh }),
-    [status, walletAddress, profile, isSigningIn, error, signIn, signOut, refresh],
+    () => ({
+      status,
+      walletAddress,
+      profile,
+      isSigningIn,
+      signInStep,
+      walletApp,
+      error,
+      signIn,
+      signOut,
+      refresh,
+      clearError,
+    }),
+    [
+      status,
+      walletAddress,
+      profile,
+      isSigningIn,
+      signInStep,
+      walletApp,
+      error,
+      signIn,
+      signOut,
+      refresh,
+      clearError,
+    ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
