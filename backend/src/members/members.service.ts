@@ -2,8 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { ChainEvent } from '../domain/chain-event.js';
 import type { Circle } from '../domain/circle.js';
 import type { Contribution } from '../domain/contribution.js';
-import type { Member } from '../domain/member.js';
-import { type ProfileView, ProfileViews } from '../profile/profile-views.js';
+import {
+  type CircleView,
+  type MemberView,
+  type ProfileView,
+  ProfileViews,
+} from '../profile/profile-views.js';
 import { ChainEventRepository } from '../repositories/chain-event.repository.js';
 import { CircleRepository } from '../repositories/circle.repository.js';
 import { ContributionRepository } from '../repositories/contribution.repository.js';
@@ -11,9 +15,9 @@ import { CycleRepository } from '../repositories/cycle.repository.js';
 import { MemberRepository } from '../repositories/member.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
 
-export interface CircleMembership extends Circle {
-  membership: Member;
-}
+export type CircleMembership = CircleView & {
+  membership: MemberView;
+};
 
 /** A wallet's track record, from the mirrored contract state. */
 export interface Reputation {
@@ -38,7 +42,7 @@ export interface WalletOverview {
   /** Circles the wallet is a member of, with its standing in each. */
   circles: CircleMembership[];
   /** Circles the wallet created, newest first. */
-  createdCircles: Circle[];
+  createdCircles: CircleView[];
   /** Every group contract the wallet belongs to or created, newest first. */
   groupContractIds: string[];
   reputation: Reputation;
@@ -50,7 +54,10 @@ export interface ActivityQuery {
   before?: number;
 }
 
-const newestFirst = (a: Circle, b: Circle) => b.createdAt.getTime() - a.createdAt.getTime();
+/** What ordering and deduplicating circles needs. */
+type Dated = Pick<Circle, 'address' | 'createdAt'>;
+
+const newestFirst = (a: Dated, b: Dated) => b.createdAt.getTime() - a.createdAt.getTime();
 
 /** Read-only queries about a wallet's circles. */
 @Injectable()
@@ -77,14 +84,16 @@ export class MembersService {
     const byAddress = new Map(joined.map((circle) => [circle.address, circle]));
     const circles = memberships.flatMap((membership) => {
       const circle = byAddress.get(membership.circleAddress);
-      return circle ? [{ ...circle, membership }] : [];
+      return circle
+        ? [{ ...this.views.circle(circle), membership: this.views.member(membership) }]
+        : [];
     });
 
     return {
       walletAddress,
       profile: this.views.presentOrNull(user),
       circles,
-      createdCircles,
+      createdCircles: createdCircles.map((circle) => this.views.circle(circle)),
       groupContractIds: groupContractIds(circles, createdCircles),
       reputation: {
         circlesJoined: circles.length,
@@ -128,7 +137,7 @@ export class MembersService {
 }
 
 /** Addresses of these circles, deduplicated, newest first. */
-function groupContractIds(...lists: Circle[][]): string[] {
+function groupContractIds(...lists: Dated[][]): string[] {
   const unique = new Map(lists.flat().map((circle) => [circle.address, circle]));
   return [...unique.values()].sort(newestFirst).map((circle) => circle.address);
 }
