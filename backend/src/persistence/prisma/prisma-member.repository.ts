@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { Member } from '../../domain/member.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MemberRepository } from '../../repositories/member.repository.js';
-import { connectUser, toMember } from './mappers.js';
+import { connectUser, profileSummarySelect, toMember } from './mappers.js';
+
+/** Joins each member's profile through members.wallet_address → users. */
+const withProfile = { user: { select: profileSummarySelect } } as const;
 
 @Injectable()
 export class PrismaMemberRepository extends MemberRepository {
@@ -14,12 +17,16 @@ export class PrismaMemberRepository extends MemberRepository {
     const rows = await this.prisma.db.member.findMany({
       where: { circleAddress },
       orderBy: { position: 'asc' },
+      include: withProfile,
     });
     return rows.map(toMember);
   }
 
   async listByWallet(walletAddress: string) {
-    const rows = await this.prisma.db.member.findMany({ where: { walletAddress } });
+    const rows = await this.prisma.db.member.findMany({
+      where: { walletAddress },
+      include: withProfile,
+    });
     return rows.map(toMember);
   }
 
