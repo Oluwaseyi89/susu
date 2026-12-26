@@ -9,9 +9,10 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 
 const description = 'A modern rotating savings circle for people who grow together.';
 
-// Applies a saved theme choice before paint, so the page never flashes the
-// wrong theme. Runs synchronously; anything saved goes through ThemeToggle.
-const themeInitScript = `(function(){try{var t=localStorage.getItem('susu-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+// Sets <html data-theme> before paint, from the saved choice or else the
+// system preference, so the page never flashes the wrong theme and the CSS
+// only has to match one attribute. ThemeToggle keeps it in step afterwards.
+const themeInitScript = `(function(){var d=document.documentElement;try{var t=localStorage.getItem('susu-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}d.setAttribute('data-theme',t);}catch(e){d.setAttribute('data-theme','light');}})();`;
 
 export const metadata: Metadata = {
   applicationName: 'Susu',
@@ -38,8 +39,8 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
+    { media: '(prefers-color-scheme: light)', color: '#f8f7f4' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e1118' },
   ],
 };
 
